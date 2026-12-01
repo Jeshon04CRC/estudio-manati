@@ -156,8 +156,8 @@ es:{brand:'Estudio de movimiento',other:'English',admin:'Panel del investigador'
  oPoolWarn:'Hay menos de dos partes de videos generados distintos: algunos se repetirán en la Parte 3.',oRealWarn:n=>`Hay menos de ${n} videos reales: la Parte 2 tendrá menos videos.`,
  oIA:'Videos generados (Partes 1 y 3)',oReal:'Videos reales (Parte 2)',oCheck:'Revisar videos',oChecking:'Revisando videos…',
  oLinks:'Enlaces útiles',oLinkTest:'Probar el estudio con el botón «Saltar»:',oLinkEn:'Versión en inglés:',
- resumed:'Continuamos donde lo dejó.',doneT:'Ya completó este estudio',doneP:'Sus respuestas ya fueron enviadas desde este navegador. ¡Gracias!',
- oReset:'Borrar el progreso guardado en este navegador',oResetOk:'Progreso borrado. La próxima persona empezará desde el inicio.',oResetHint:'Úselo si varias personas responden en la misma computadora. También puede abrir el enlace con ?nuevo=1.',
+ resumed:'Continuamos donde lo dejó.',doneT:'Ya completó este estudio',doneP:'Sus respuestas ya fueron enviadas. ¡Gracias!',
+ oReset:'Borrar el progreso de esta pestaña',oResetOk:'Progreso borrado. El estudio empezará desde el inicio.',oResetHint:'El avance solo se conserva al recargar la página; al cerrar la pestaña o el navegador se borra solo. Este botón lo borra sin cerrar la pestaña (igual que abrir el enlace con ?nuevo=1).',
  saveNext:'Guardar y continuar',need:'Responda todas las preguntas para continuar.',
  aboutT:'Para terminar: sobre usted',aboutP:'Dos preguntas breves. No hay respuestas correctas ni incorrectas.',
  age:'Edad (en años)',agePh:'Ej.: 24',ageErr:'Escriba su edad en números (18 a 99).',
@@ -231,8 +231,8 @@ en:{brand:'Motion study',other:'Español',admin:'Researcher panel',loading:'Load
  oPoolWarn:'There are fewer than two parts of distinct generated videos: some will repeat in Part 3.',oRealWarn:n=>`There are fewer than ${n} real videos: Part 2 will have fewer videos.`,
  oIA:'Generated videos (Parts 1 and 3)',oReal:'Real videos (Part 2)',oCheck:'Check videos',oChecking:'Checking videos…',
  oLinks:'Useful links',oLinkTest:'Try the study with the “Skip” button:',oLinkEn:'English version:',
- resumed:'Picking up where you left off.',doneT:'You have already completed this study',doneP:'Your answers were already sent from this browser. Thank you!',
- oReset:'Clear the saved progress in this browser',oResetOk:'Progress cleared. The next person will start from the beginning.',oResetHint:'Use it when several people answer on the same computer. You can also open the link with ?nuevo=1.',
+ resumed:'Picking up where you left off.',doneT:'You have already completed this study',doneP:'Your answers were already sent. Thank you!',
+ oReset:'Clear the progress in this tab',oResetOk:'Progress cleared. The study will start from the beginning.',oResetHint:'Progress is only kept across a page reload; closing the tab or the browser clears it automatically. This button clears it without closing the tab (same as opening the link with ?nuevo=1).',
  saveNext:'Save and continue',need:'Please answer every question to continue.',
  aboutT:'To finish: about you',aboutP:'Two brief questions. There are no right or wrong answers.',
  age:'Age (in years)',agePh:'e.g. 24',ageErr:'Type your age as a number (18 to 99).',
@@ -288,15 +288,17 @@ const skipBtn=(id,key='skip')=>cfg.showSkip?`<button type="button" class="skip" 
 const markSkip=what=>{if(R)R.skipped.push(what)};
 const path=c=>VID+c;
 
-/* ---------- Saved progress: a reload or an accidental exit resumes at the same screen ----------
-   Kept in this browser only (localStorage). Expires after 24 h. ?nuevo=1 clears it. */
+/* ---------- Saved progress: a reload resumes at the same screen ----------
+   Kept in sessionStorage: it survives a reload of the same tab, but is gone once the tab or browser is closed.
+   ?nuevo=1 clears it. */
 const PKEY='manati_online_progreso_v1', PMAX=24*3600*1000;
+const pstore={get(k,d){try{return JSON.parse(sessionStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
 let ST=null;          /* {R, plan, step:{s,b,k}, draft:{key,data}, done, out, t} */
 const stepKey=st=>JSON.stringify(st||{});
-function saveProgress(){if(!ST)return;ST.t=Date.now();store.set(PKEY,ST)}
+function saveProgress(){if(!ST)return;ST.t=Date.now();pstore.set(PKEY,ST)}
 function setStep(s,b,k){if(!ST)return;const st={s,b,k};if(stepKey(st)!==stepKey(ST.step)){ST.step=st;ST.draft=null}saveProgress()}
-function loadProgress(){const p=store.get(PKEY,null);if(!p||!p.t||Date.now()-p.t>PMAX||!p.R){try{localStorage.removeItem(PKEY)}catch(e){}return null}return p}
-function clearProgress(){ST=null;try{localStorage.removeItem(PKEY)}catch(e){}}
+function loadProgress(){const p=pstore.get(PKEY,null);if(!p||!p.t||Date.now()-p.t>PMAX||!p.R){pstore.del(PKEY);return null}return p}
+function clearProgress(){ST=null;pstore.del(PKEY)}
 /* keep what was typed or ticked on a form screen, and put it back after a reload */
 function bindDraft(form,after){
   const key=stepKey(ST&&ST.step);

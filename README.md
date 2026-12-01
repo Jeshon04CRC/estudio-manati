@@ -134,7 +134,7 @@ Al terminar, cada participante genera **un archivo CSV con una fila**. El archiv
 | `seen_manatees` | `never` / `video` / `in_person` / `both` |
 | `final_comment` | Comentario libre |
 | `skipped` | Pantallas saltadas (solo en modo de prueba) |
-| `resumed` | Veces que el participante retomó el estudio después de recargar o cerrar la página |
+| `resumed` | Veces que el participante recargó la página y retomó el estudio |
 
 ### Comparaciones previstas
 
@@ -164,7 +164,7 @@ flowchart LR
 | **DataPipe** ([pipe.jspsych.org](https://pipe.jspsych.org)) | Guardar las respuestas sin servidor propio | Al final, la página hace un `POST` a `https://pipe.jspsych.org/api/data/` con `experimentID`, `filename` y el CSV como texto. Si falla, reintenta; si sigue fallando, ofrece descargar las respuestas. |
 | **Google Drive** | Almacenamiento final de los datos | DataPipe escribe cada CSV en la carpeta de Drive vinculada al experimento. |
 | **Google Fonts** (Sora, Figtree) | Tipografía | Se cargan desde Google. Si no cargan, la página usa la fuente del sistema. |
-| **localStorage** | Recordar el idioma y el avance del participante | Guarda en el navegador del participante en qué pantalla va y lo que lleva respondido, para retomar si recarga o cierra la página (ver [Progreso guardado](#progreso-guardado)). |
+| **localStorage / sessionStorage** | Recordar el idioma y el avance del participante | `localStorage` recuerda el idioma. `sessionStorage` guarda en qué pantalla va y lo que lleva respondido, para retomar si recarga la página. Se borra al cerrar la pestaña (ver [Progreso guardado](#progreso-guardado)). |
 | **Python + rembg + OpenCV + NumPy + Pillow** | Preparar los estímulos (fuera de este repositorio) | Filtro visual común (ver [Estímulos](#estímulos)). |
 | **ffmpeg** | Cortar los clips de 15 s y codificarlos en H.264 | Preparación de los estímulos, fuera de línea. |
 
@@ -178,17 +178,17 @@ flowchart LR
 
 ### Progreso guardado
 
-Si el participante recarga la página, la cierra por error o se le va la conexión, vuelve al mismo punto al abrir de nuevo el enlace en el mismo navegador.
+Si el participante **recarga la página**, por ejemplo con F5 o porque el navegador la recargó, vuelve al mismo punto. Si **cierra la pestaña o el navegador**, el estudio empieza de cero la próxima vez.
 
 - Se guarda la pantalla en la que iba: introducción de una parte, el video exacto, las preguntas, la comparación o el cierre.
 - También se guarda lo que llevaba marcado o escrito en esa pantalla: calificaciones, casillas, edad y comentarios.
-- Se conservan los videos que le tocaron en el sorteo, así que al volver ve exactamente los mismos.
+- Se conservan los videos que le tocaron en el sorteo, así que al recargar ve exactamente los mismos.
 - Si recarga mientras ve un video, ese video empieza de nuevo.
-- Al volver aparece el aviso "Continuamos donde lo dejó". La columna `resumed` cuenta cuántas veces retomó.
-- Si ya envió sus respuestas y vuelve a abrir el enlace, ve "Ya completó este estudio". Así no se envía dos veces.
-- Si el envío había fallado, al volver aparece directamente la opción de reintentar.
-- El progreso se guarda solo en ese navegador y caduca a las 24 horas.
-- Para empezar de cero en la misma computadora, por ejemplo con varios participantes en un laboratorio, abra el enlace con `?nuevo=1` o use el botón del panel del investigador.
+- Al recargar aparece el aviso "Continuamos donde lo dejó". La columna `resumed` cuenta cuántas veces recargó.
+- Si recarga después de enviar, ve "Ya completó este estudio" y no se envía dos veces.
+- Si el envío había fallado, al recargar aparece directamente la opción de reintentar.
+- Técnicamente, el avance se guarda en `sessionStorage`, que el navegador conserva al recargar y borra al cerrar la pestaña.
+- `?nuevo=1` en el enlace, o el botón del panel del investigador, borran el avance sin cerrar la pestaña.
 
 ### Panel del investigador
 
@@ -197,7 +197,7 @@ Se abre agregando `#investigador` al enlace (`…/estudio-manati/#investigador`)
 - Confirmar que el ID de DataPipe está configurado.
 - Enviar un archivo de prueba a Drive.
 - Revisar cada video del banco: si carga, su duración y su resolución.
-- Borrar el progreso guardado en ese navegador, para que la siguiente persona empiece desde el inicio.
+- Borrar el avance guardado en esa pestaña.
 
 ---
 
@@ -237,7 +237,7 @@ Parámetros que se pueden agregar al enlace:
 | `?id=P001` | Usa ese código de participante |
 | `?PROLIFIC_PID=…` | Toma el código de participante de Prolific |
 | `?skip=1` | Activa el botón "Saltar" para probar |
-| `?nuevo=1` | Borra el progreso guardado en ese navegador y empieza de cero |
+| `?nuevo=1` | Borra el avance guardado en esa pestaña y empieza de cero |
 
 **Requisitos de los videos:** MP4 con códec **H.264**, 1280×720, sin audio y de unos 15 s. Chrome y Edge no reproducen MP4 con el códec MPEG-4 Part 2 (`mp4v`), que es el que escribe OpenCV por defecto. Esos videos se tienen que recodificar a H.264 antes de subirlos.
 
