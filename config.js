@@ -9,10 +9,10 @@ window.ESTUDIO = {
   /* 2) Datos que aparecen en la información para participantes y en el consentimiento.
         Revíselos con su supervisor antes de publicar. */
   informacion: {
-    investigador: "Jefferson [APELLIDO]",
+    investigador: "Jefferson J. Salas Cordero",
     institucion: "Technical University of Denmark (DTU), Department of Engineering Technology",
     direccion: "",                       /* opcional: dirección postal */
-    correo: "[CORREO DE CONTACTO]",
+    correo: "salascordero2003@gmail.com",
     supervision: "Supervisión: Dr. Daniel Zielasko (DTU) y Prof. Yuen C. Law (ITCR).",
     aniosConservacion: 10,               /* años que se guardan los datos seudonimizados */
     compensacion: {

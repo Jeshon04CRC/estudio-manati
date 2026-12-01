@@ -57,6 +57,7 @@ flowchart LR
     P2 --> P3[Parte 3 · Evaluación posterior<br/>5 videos generados<br/>el otro grupo]
     P3 --> Q3[Las mismas preguntas<br/>que en la Parte 1]
     Q3 --> F[Edad, experiencia previa<br/>con manatíes, comentario]
+    F --> D[Envío + debriefing<br/>se revela que las Partes 1 y 3<br/>son animaciones generadas]
 ```
 
 | Parte | Videos | Qué se le dice al participante | Preguntas |
@@ -67,6 +68,7 @@ flowchart LR
 
 - **Lo que se compara:** las calificaciones de la Parte 1 contra las de la Parte 3. La Parte 2 es solo una fase de calibración entre ambas.
 - **Contrabalanceo:** el orden del grupo de videos (A→B o B→A) lo asigna DataPipe con su función *condition assignment*, que alterna 0, 1, 0, 1… entre participantes. También hay enlaces fijos (`?orden=AB` y `?orden=BA`). Si la asignación de DataPipe no está activa, el orden se elige al azar. La columna `order_source` registra cuál de los tres métodos se usó.
+- **Debriefing:** después de enviar las respuestas, la pantalla final explica que los videos de las Partes 1 y 3 son animaciones de un manatí virtual cuyos movimientos generó el agente de aprendizaje por refuerzo, y cuál es el objetivo del estudio. También ofrece borrar los datos escribiendo al correo de contacto con el código personal. Antes de eso no se revela, para no influir en las respuestas.
 - **Orden dentro de cada parte:** los 5 videos se muestran en orden aleatorio, uno tras otro, sin preguntas entre ellos.
 - **Duración de cada video:** máximo 15 s. Si un archivo es más largo, la página lo corta.
 
