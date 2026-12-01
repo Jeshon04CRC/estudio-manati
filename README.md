@@ -2,7 +2,7 @@
 
 **Sitio del estudio:** https://jeshon04crc.github.io/estudio-manati/
 
-Este repositorio contiene un estudio de percepción en línea. Evalúa si las personas perciben como natural el movimiento de un manatí animado cuyo nado lo genera un agente entrenado con aprendizaje por refuerzo (RL). Para eso compara sus respuestas ante ese movimiento con sus respuestas ante videos de manatíes reales.
+Este repositorio contiene un estudio de percepción en línea sobre el movimiento de un manatí animado cuyo nado lo genera un agente entrenado con aprendizaje por refuerzo (RL). El estudio mide cómo califican las personas el realismo de ese movimiento antes y después de ver videos de manatíes reales.
 
 El estudio forma parte de una investigación sobre comportamiento generado por IA para agentes virtuales no humanos en entornos de realidad virtual orientados a la conservación.
 
@@ -25,62 +25,62 @@ El estudio forma parte de una investigación sobre comportamiento generado por I
 
 ### Pregunta de investigación
 
-> ¿Se percibe el movimiento de un manatí generado por un agente de RL tan natural como el de un manatí real? ¿Cambia esa percepción cuando la persona tiene videos reales como referencia?
+> ¿Cambia la percepción del realismo del movimiento generado después de ver cómo se mueven manatíes reales?
 
-Muchas personas nunca han visto un manatí. Por eso el estudio no pregunta directamente "¿esto es real o falso?". Pide calificar el movimiento antes de mostrar videos reales y vuelve a pedirlo después. Los videos reales funcionan como punto de referencia, pero nunca se identifican como reales.
+La mayoría de las personas nunca ha visto un manatí. Por eso el estudio mide la percepción del movimiento generado dos veces:
+- antes de que la persona tenga una referencia;
+- después de una fase de calibración con videos reales.
+
+La comparación entre ambas mediciones la hace el equipo de investigación en el análisis. Al participante nunca se le pide comparar partes.
 
 ### Principios del diseño
 
-- **Solo movimiento.** Todas las preguntas tratan sobre cómo se mueve el manatí, no sobre cómo se ve.
-- **Sin etiquetas.** El participante solo ve "Parte 1 de 3 · Video 2 de 5". Nunca se le dice qué videos son generados y cuáles son reales.
-- **Apariencia igualada.** Todos los videos pasan por el mismo filtro visual (ver [Estímulos](#estímulos)), para reducir las diferencias de imagen entre lo real y lo generado.
-- **Participación anónima.** La página no pide nombre ni correo. Cada participante recibe un código aleatorio. Se exige tener 18 años o más y dar consentimiento antes de empezar.
+- **Solo movimiento.** Las preguntas tratan sobre cómo se mueve el manatí, no sobre cómo se ve.
+- **Presentación simplificada y explicada.** Antes de los videos se explica que la presentación visual se simplificó a propósito: se quitó el fondo y todos los videos tienen el mismo fondo y estilo. Así la atención va a los movimientos y no al aspecto del animal ni a su entorno.
+- **Sin revelar la hipótesis.** La información para participantes describe el procedimiento, pero no las hipótesis ni los resultados esperados, para no influir en las respuestas.
+- **Contrabalanceo.** La mitad de los participantes ve el grupo A de videos generados en la Parte 1 y el grupo B en la Parte 3. La otra mitad los ve en el orden contrario.
+- **Consentimiento informado y datos seudonimizados.** Antes de empezar se muestran la información del estudio y el formulario de consentimiento. Cada participante recibe un código personal aleatorio, que le permite pedir que se borren sus datos.
 
 ---
 
 ## Diseño experimental
 
-Diseño intra-sujeto en tres partes, con un orden fijo:
+Diseño intra-sujeto en tres partes, con contrabalanceo del orden de los grupos de videos generados:
 
 ```mermaid
 flowchart LR
-    A[Consentimiento] --> P1[Parte 1<br/>5 videos generados]
+    I[Información del estudio] --> K[Consentimiento<br/>+ código personal]
+    K --> N[Aviso sobre la<br/>presentación simplificada]
+    N --> P1[Parte 1 · Evaluación inicial<br/>5 videos generados<br/>grupo A o B]
     P1 --> Q1[Preguntas de movimiento]
-    Q1 --> P2[Parte 2<br/>5 videos reales]
-    P2 --> Q2[Preguntas de movimiento]
-    Q2 --> P3[Parte 3<br/>5 videos generados]
-    P3 --> Q3[Preguntas de movimiento]
-    Q3 --> C[Comparación<br/>Parte 2 vs Parte 3]
-    C --> F[Edad, experiencia previa<br/>con manatíes, comentario]
+    Q1 --> P2[Parte 2 · Calibración<br/>5 videos reales<br/>sin preguntas]
+    P2 --> P3[Parte 3 · Evaluación posterior<br/>5 videos generados<br/>el otro grupo]
+    P3 --> Q3[Las mismas preguntas<br/>que en la Parte 1]
+    Q3 --> F[Edad, experiencia previa<br/>con manatíes, comentario]
 ```
 
-| Parte | Videos | Qué mide |
-|---|---|---|
-| 1 | 5 generados, al azar del banco | Percepción del movimiento generado **sin referencia** |
-| 2 | 5 reales, al azar del banco | Percepción del movimiento real (línea base) |
-| 3 | 5 generados distintos a los de la Parte 1 | Percepción del movimiento generado **con referencia** (después de ver los reales) |
+| Parte | Videos | Qué se le dice al participante | Preguntas |
+|---|---|---|---|
+| 1 · Evaluación inicial | 5 generados, del grupo A o del B | "videos cortos de un manatí" | Sí |
+| 2 · Calibración | 5 reales | Se le dice explícitamente que son manatíes reales, para darle una referencia común de cómo se mueve un manatí real | No |
+| 3 · Evaluación posterior | 5 generados, del otro grupo | "otros videos cortos de un manatí" | Sí, las mismas que en la Parte 1 |
 
-- Los videos de cada parte salen al azar de un banco. El orden dentro de cada parte también es aleatorio.
-- Los videos se ven seguidos, sin preguntas entre uno y otro. Las preguntas llegan al final de cada parte y se refieren a los 5 videos de esa parte.
-- Cada video dura como máximo 15 s. Si un archivo es más largo, la página lo corta en 15 s.
+- **Lo que se compara:** las calificaciones de la Parte 1 contra las de la Parte 3. La Parte 2 es solo una fase de calibración entre ambas.
+- **Contrabalanceo:** el orden del grupo de videos (A→B o B→A) lo asigna DataPipe con su función *condition assignment*, que alterna 0, 1, 0, 1… entre participantes. También hay enlaces fijos (`?orden=AB` y `?orden=BA`). Si la asignación de DataPipe no está activa, el orden se elige al azar. La columna `order_source` registra cuál de los tres métodos se usó.
+- **Orden dentro de cada parte:** los 5 videos se muestran en orden aleatorio, uno tras otro, sin preguntas entre ellos.
+- **Duración de cada video:** máximo 15 s. Si un archivo es más largo, la página lo corta.
 
 ### Instrumento
 
-**Después de cada parte** se hacen 4 preguntas, en escala de 1 a 10:
+Después de la Parte 1 y de la Parte 3 se hacen las mismas 5 preguntas, en escala de 1 a 10:
 
 | Columna | Pregunta |
 |---|---|
+| `realistic` | ¿Qué tan realistas le parecieron los movimientos del manatí? |
 | `natural` | En general, ¿qué tan natural le pareció la forma en que se movía el manatí? |
 | `fluid` | ¿Qué tan fluidos (suaves y continuos) fueron sus movimientos? |
 | `coord` | ¿Qué tan coordinados le parecieron los movimientos del cuerpo, la cola y las aletas? |
 | `like` | ¿Cuánto le gustó cómo se movía el manatí? |
-
-**Después de la Parte 3** se hace una comparación con la Parte 2:
-
-- ¿Notó alguna diferencia en la forma de moverse del manatí entre la Parte 2 y la Parte 3? (no / no estoy seguro / sí)
-- Si responde "sí" o "no estoy seguro", aparecen dos preguntas más:
-  - ¿Qué tan diferentes fueron los movimientos? (1 a 10)
-  - ¿En qué notó la diferencia? Ritmo del nado, suavidad, giros, cola, aletas, postura, cómo subía/bajaba/se detenía, u otra cosa.
 
 **Al final:**
 - Edad, como número.
@@ -88,6 +88,17 @@ flowchart LR
 - Comentario opcional.
 
 La interfaz está disponible en español y en inglés.
+
+### Información para participantes y consentimiento
+
+La estructura sigue la plantilla de estudio del grupo de investigación:
+- **Información del estudio:** procedimiento, riesgos, voluntariedad y anonimato, privacidad, compensación y contacto. Se puede guardar o imprimir.
+- **Formulario de consentimiento:**
+  - cinco afirmaciones que hay que marcar;
+  - una elección obligatoria sobre el uso posterior de los datos (sí/no);
+  - el código personal del participante.
+
+Si la persona no acepta, no se registra nada. Los datos de contacto, los años de conservación, la compensación y la aprobación ética se configuran en `config.js`.
 
 ---
 
@@ -119,29 +130,28 @@ Al terminar, cada participante genera **un archivo CSV con una fila**. El archiv
 
 | Columnas | Contenido |
 |---|---|
-| `participant` | Código aleatorio, o el valor de `?id=` / `?PROLIFIC_PID=` en el enlace |
+| `participant` | Código personal aleatorio, o el valor de `?id=` / `?PROLIFIC_PID=` en el enlace |
 | `started_at`, `finished_at`, `total_sec` | Inicio, fin (ISO 8601) y duración en segundos |
+| `consent_at` | Momento en que aceptó el consentimiento |
+| `data_further_use` | `yes` / `no`: permiso para usar los datos fuera de este estudio |
 | `lang` | Idioma usado (`es` / `en`) |
 | `screen`, `mobile` | Tamaño de la pantalla y si se respondió desde un celular |
-| `pN_source` | `ia` o `real` para cada parte (N = 1, 2, 3) |
-| `pN_clips` | Videos que vio en esa parte, en orden |
-| `pN_watched` | Cuántos videos vio completos |
-| `pN_natural`, `pN_fluid`, `pN_coord`, `pN_like` | Calificaciones de 1 a 10 |
-| `c23_noticed` | 0 = no notó diferencia, 1 = no está seguro, 2 = sí |
-| `c23_amount` | Qué tan diferentes le parecieron (1 a 10) |
-| `c23_aspects`, `c23_aspect_other` | En qué notó la diferencia |
+| `set_order`, `order_source` | Orden de los grupos (`A→B` / `B→A`) y cómo se asignó (`datapipe`, `url`, `random`) |
+| `p1_set`, `p3_set` | Grupo de videos generados de la Parte 1 y de la Parte 3 |
+| `p1_clips`, `p2_clips`, `p3_clips` | Videos que vio en cada parte, en orden |
+| `p1_watched`, `p2_watched`, `p3_watched` | Cuántos videos vio completos en cada parte |
+| `p1_realistic` … `p1_like` | Calificaciones de la Parte 1 (1 a 10) |
+| `p3_realistic` … `p3_like` | Calificaciones de la Parte 3 (1 a 10) |
 | `age` | Edad |
 | `seen_manatees` | `never` / `video` / `in_person` / `both` |
 | `final_comment` | Comentario libre |
 | `skipped` | Pantallas saltadas (solo en modo de prueba) |
 | `resumed` | Veces que el participante recargó la página y retomó el estudio |
 
-### Comparaciones previstas
+### Análisis previsto
 
-- **Parte 1 vs Parte 2:** sin referencia, ¿se califica igual el movimiento generado que el real?
-- **Parte 3 vs Parte 2:** con referencia, ¿siguen pareciéndose las calificaciones?
-- **Parte 1 vs Parte 3:** ¿cambia la percepción del movimiento generado después de ver los videos reales?
-- **`c23_noticed`:** porcentaje de personas que no distinguen el movimiento generado del real.
+- **Comparación principal:** `p1_*` contra `p3_*`, la percepción del movimiento generado antes y después de la calibración.
+- **Control del grupo de videos y del orden:** incluir `p1_set` / `set_order` como factor, para separar el efecto de la calibración de las diferencias entre los grupos A y B.
 
 ---
 
@@ -171,7 +181,7 @@ flowchart LR
 ### Cómo funciona la página por dentro
 
 - **`config.js`** define `window.ESTUDIO`: el ID de DataPipe, los bancos de videos y cuántos videos hay por parte. `index.html` lo lee al cargar.
-- **Sorteo:** para cada participante se baraja el banco de generados. Los primeros 5 van a la Parte 1 y los 5 siguientes a la Parte 3. Del banco de reales salen 5 para la Parte 2. Si el banco de generados tiene menos del doble de videos por parte, la Parte 3 completa con repeticiones de la Parte 1.
+- **Asignación:** al aceptar el consentimiento se pide el orden a DataPipe (A→B o B→A). La Parte 1 usa un grupo, la Parte 3 el otro, y la Parte 2 los videos reales. Dentro de cada parte el orden de los videos es aleatorio.
 - **Idioma:** todos los textos están en un diccionario español/inglés. El botón de idioma cambia los textos en la pantalla sin perder las respuestas.
 - **Validación:** no se puede avanzar sin responder las preguntas obligatorias. La edad debe ser un número entre 18 y 99.
 - **Envío:** el nombre del archivo combina el código, la fecha y un sufijo aleatorio, para que dos participantes nunca choquen (DataPipe rechaza nombres repetidos). Si el envío se reintenta, se usa el mismo nombre, así que una respuesta nunca queda guardada dos veces.
@@ -196,7 +206,10 @@ Se abre agregando `#investigador` al enlace (`…/estudio-manati/#investigador`)
 
 - Confirmar que el ID de DataPipe está configurado.
 - Enviar un archivo de prueba a Drive.
-- Revisar cada video del banco: si carga, su duración y su resolución.
+- Probar si la asignación de condiciones (contrabalanceo) de DataPipe está activa.
+- Ver los enlaces con orden fijo (`?orden=AB` / `?orden=BA`).
+- Revisar si faltan datos de contacto en `config.js`.
+- Revisar cada video de los grupos A, B y reales: si carga, su duración y su resolución.
 - Borrar el avance guardado en esa pestaña.
 
 ---
@@ -225,8 +238,10 @@ Todo lo que cambia entre versiones del estudio está en `config.js`:
 | `datapipeId` | ID del experimento en DataPipe |
 | `videosPorParte` | Videos que ve cada participante en cada parte (por defecto 5) |
 | `carpetaVideos` | Carpeta de los videos (por defecto `videos/`) |
-| `videosGenerados` | Lista de archivos del banco de generados |
-| `videosReales` | Lista de archivos del banco de reales |
+| `informacion` | Investigador, institución, correo, supervisión, años de conservación, compensación y aprobación ética, para la información del estudio |
+| `videosGrupoA`, `videosGrupoB` | Los dos grupos de videos generados (contrabalanceados entre las Partes 1 y 3) |
+| `videosReales` | Videos reales de la Parte 2 |
+| `idiomaInicial` | Idioma con el que abre la página (`es` / `en`) |
 | `mostrarSaltar` | Muestra el botón "Saltar" (solo para pruebas) |
 
 Parámetros que se pueden agregar al enlace:
@@ -236,6 +251,7 @@ Parámetros que se pueden agregar al enlace:
 | `?lang=en` | Abre el estudio en inglés |
 | `?id=P001` | Usa ese código de participante |
 | `?PROLIFIC_PID=…` | Toma el código de participante de Prolific |
+| `?orden=AB` / `?orden=BA` | Fija el orden de los grupos de videos generados |
 | `?skip=1` | Activa el botón "Saltar" para probar |
 | `?nuevo=1` | Borra el avance guardado en esa pestaña y empieza de cero |
 
@@ -245,10 +261,9 @@ Parámetros que se pueden agregar al enlace:
 
 ## Limitaciones conocidas
 
-- **Orden fijo.** La Parte 3 siempre va de última. Una diferencia entre la Parte 1 y la Parte 3 puede deberse en parte a la referencia, pero también al cansancio o a la familiaridad con el animal.
+- **Efecto de la repetición.** La Parte 3 siempre va después de la Parte 1. El contrabalanceo de los grupos A y B controla las diferencias entre estímulos, pero una diferencia entre la Parte 1 y la Parte 3 puede deberse en parte al cansancio o a la familiaridad con la tarea, no solo a la calibración.
 - **Ángulo de cámara.** Los videos generados muestran al manatí sobre todo de costado. Algunos videos reales tienen otros ángulos, y eso puede influir en la comparación.
-- **Apariencia.** El filtro común reduce las diferencias visuales, pero no las elimina. Por eso la comparación final pregunta en qué aspecto del movimiento se notó la diferencia.
-- **Repeticiones.** Si el banco de generados tiene menos de 10 videos, algunos participantes ven un video repetido en la Parte 3.
+- **Apariencia.** El filtro común reduce las diferencias visuales, pero no las elimina.
 - **Uso de datos.** GitHub Pages tiene un límite flexible de 100 GB de transferencia al mes. Con los videos actuales, cada participante descarga unos 70–90 MB, así que alcanza para alrededor de 1.000 participantes al mes.
 
 ---

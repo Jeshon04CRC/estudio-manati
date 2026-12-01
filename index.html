@@ -60,6 +60,11 @@ input[type=number]{font:16px Figtree,sans-serif;width:140px;padding:10px 12px;bo
 .checks .ck{display:flex;gap:8px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--chip);cursor:pointer;font-weight:500}
 .checks .ck input{width:18px;height:18px;flex:none}
 .checks .ck:has(input:checked){border-color:var(--bg);box-shadow:inset 0 0 0 1px var(--bg)}
+.info h3,.card h3{font:600 17px Sora,sans-serif;margin:20px 0 6px}
+.codebox{margin:18px 0;padding:14px 16px;border-radius:12px;background:var(--chip);border:1px solid var(--line)}
+.codebox .code{font:700 26px/1.2 Sora,sans-serif;letter-spacing:.04em;margin:6px 0 8px;user-select:all}
+fieldset.q label.check{font-weight:500}
+@media print{body{background:#fff}header,.row,.note{display:none!important}.card{box-shadow:none;padding:0}}
 .sect{font:600 13px Figtree,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:22px 0 4px}
 .ins{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;clear:both}
 .ins label.sc{height:auto;padding:6px 2px 4px;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -100,178 +105,182 @@ a{color:inherit}
 <script src="config.js"></script>
 <script>
 {
-/* ONLINE VERSION — hosted on GitHub Pages; answers go to Google Drive through DataPipe (pipe.jspsych.org).
-   Settings (video lists, DataPipe ID, videos per part) live in config.js, next to this page.
-   Three unlabeled parts: part 1 = generated, part 2 = real, part 3 = generated.
-   Each participant gets a random draw from the pools; participants never see where a clip comes from. */
+/* =====================================================================================
+   Manatee motion study — online version 2 (procedure agreed with the supervisor)
+   Part 1  Initial assessment : 5 generated clips (set A or B)  -> movement questions
+   Part 2  Calibration        : 5 real clips, presented as real -> no questions
+   Part 3  Second assessment  : 5 generated clips (the other set) -> the same questions
+   Set order A→B / B→A is counterbalanced across participants (DataPipe condition
+   assignment, or ?orden=AB / ?orden=BA, or random as a last resort).
+   Participant information + informed consent come first. Settings live in config.js.
+   ===================================================================================== */
 const C=window.ESTUDIO||{};
 const VID=(C.carpetaVideos||'videos/').replace(/\/?$/,'/');
-const POOL={ia:(C.videosGenerados||[]).slice(),real:(C.videosReales||[]).slice()};
-const PER=Math.max(1,+C.videosPorParte||5);
+const legacy=(C.videosGenerados||[]).slice();
+const SETS={
+  A:(C.videosGrupoA||legacy.filter(n=>/_a\d/i.test(n))).slice(),
+  B:(C.videosGrupoB||legacy.filter(n=>/_b\d/i.test(n))).slice(),
+  R:(C.videosReales||[]).slice()
+};
 const DP_ID=String(C.datapipeId||'').trim();
-const DP_READY=DP_ID&&!/PEGUE|PASTE|XXXX/i.test(DP_ID);
-const NB=3;
-const MQ=['natural','fluid','coord','like'];          /* 1–10, about the movements of the part's 5 videos */
-const FQ=[];   /* feeling questions removed */
+const DP_READY=!!DP_ID&&!/PEGUE|PASTE|XXXX/i.test(DP_ID);
+const INFO=C.informacion||{};
+const MQ=['realistic','natural','fluid','coord','like'];   /* 1–10, about the movements of the part's videos */
+const MAXSEC=15;
 
-const T = {
-es:{brand:'Estudio de movimiento',other:'English',admin:'Panel del investigador',loading:'Cargando…',
- welcomeT:'Estudio de percepción del movimiento animal',
- w1:n=>`Gracias por participar. Verá ${3*n} videos cortos (15 segundos cada uno) de un manatí nadando, en 3 partes de ${n} videos. Después de cada parte responderá unas preguntas sobre los movimientos que vio, y al final unas preguntas breves. Toma unos 8 minutos.`,
- w2:'La participación es voluntaria y anónima: no se guarda su nombre y puede detenerse cuando quiera. Los videos no tienen sonido.',
- code:'Código de participante',consent:'Leí la información, tengo 18 años o más y acepto participar.',start:'Comenzar',skip:'Saltar',skipAll:'Saltar al final',
- bT:(b,nb)=>`Parte ${b} de ${nb}`,bIntro1:n=>`Verá ${n} videos cortos seguidos. Fíjese en cómo se mueve el manatí. Al terminar los ${n} videos responderá unas preguntas.`,
- bIntroN:n=>`Ahora verá otros ${n} videos. Igual que antes, fíjese en cómo se mueve el manatí; al final de esta parte responderá las mismas preguntas.`,
- bIntro3:n=>`Ahora verá los últimos ${n} videos. Igual que antes, fíjese en cómo se mueve el manatí. Al final responderá las mismas preguntas y una pregunta para comparar.`,
- beginB:'Empezar',clipN:(b,i,n)=>`Parte ${b} · Video ${i} de ${n}`,watching:'Mire el video hasta el final',loadErr:'No se pudo cargar este video.',play:'Reproducir',next:'Siguiente',toQs:'Ir a las preguntas',
+/* ---------------------------------- texts ---------------------------------- */
+const T={
+es:{brand:'Estudio de movimiento',other:'English',loading:'Cargando…',
+ welcomeT:'Percepción del movimiento animal en videos',
+ welcomeP:'Gracias por su interés en este estudio. En la siguiente pantalla encontrará la información para participantes. Léala con calma antes de decidir si desea participar.',
+ continue:'Continuar',back:'Volver',skip:'Saltar',
+ infoT:'Información del estudio',
+ iIntro:'Bienvenido/a a nuestro estudio «Percepción del movimiento animal en videos». Gracias por su interés en este proyecto de investigación.',
+ iProc:'Procedimiento del estudio',
+ iProcV:n=>`Después de esta información y del consentimiento, verá tres grupos de videos cortos de manatíes (${n} videos por grupo, de unos 15 segundos cada uno y sin sonido). Después del primer y del tercer grupo responderá unas preguntas breves sobre los movimientos que vio. Al final le preguntaremos su edad y si había visto manatíes antes, y podrá dejar un comentario. El estudio dura unos 10 minutos y se hace en línea, desde una computadora, tableta o celular. Solo pueden participar personas de 18 años o más.`,
+ iProc2:'La página registra sus respuestas, su edad, el idioma que eligió, cuántos videos vio completos, el tamaño de su pantalla, si usa un celular y el tiempo que tardó. Estos datos se vinculan solo a su código personal.',
+ iRisk:'Riesgos',iRiskV:'El estudio no implica riesgos para la salud. Puede sentir una incomodidad pasajera por mirar la pantalla; si es así, puede hacer una pausa o dejar el estudio.',
+ iVol:'Voluntariedad y anonimato',
+ iVolV:'La participación es voluntaria. Puede dejar el estudio en cualquier momento, sin dar razones y sin ninguna desventaja, cerrando la página. Si lo deja antes de terminar, no se guarda ninguna de sus respuestas. Los resultados se publicarán de forma anónima, sin que sus datos puedan atribuirse a usted personalmente.',
+ iPriv:'Privacidad',
+ iPrivV:y=>`La página no le pide su nombre, correo ni otros datos de contacto. Sus respuestas se guardan de forma seudonimizada, con un código aleatorio que se le mostrará antes de empezar y que solo usted conoce; nadie puede asociar sus datos con su nombre. Los datos seudonimizados se conservarán al menos ${y} años, en el almacenamiento en la nube del equipo de investigación. Cuando lo desee puede pedir que se borren sus datos: no necesita darnos su nombre, solo su código.`,
+ iComp:'Compensación',
+ iEth:'Aprobación ética',
+ iContact:'Contacto',iContactV:'Si tiene preguntas, escriba a la dirección de contacto que aparece arriba.',
+ iPrint:'Guardar o imprimir esta información',
+ toConsent:'Ir al consentimiento',
+ consentT:'Consentimiento informado',consentStudy:'Estudio: Percepción del movimiento animal en videos',
+ consentP:'Marque cada afirmación para confirmar que está de acuerdo:',
+ c1:'He sido informado/a por escrito sobre el título y el procedimiento del estudio, y puedo guardar o imprimir una copia de esa información.',
+ c2:'Participo de forma voluntaria y sé que puedo dejar el estudio en cualquier momento, sin dar razones y sin ninguna desventaja.',
+ c3:y=>`Acepto la recogida y el tratamiento de mis datos tal como se describen. Sé que se guardan de forma seudonimizada con un código aleatorio que solo yo conozco, que se conservarán al menos ${y} años, y que puedo pedir que se borren en cualquier momento indicando mi código.`,
+ c4:'Tengo 18 años o más.',
+ c5:'Acepto participar en este estudio.',
+ furtherQ:'¿Qué decide sobre el uso posterior de sus datos?',
+ furtherY:'Sí, doy permiso para que mis datos se usen en investigaciones posteriores a este estudio.',
+ furtherN:'No, no doy permiso para que mis datos se usen fuera de este estudio.',
+ codeT:'Su código personal',codeP:'Anote este código y guárdelo. Es la única forma de pedir que se borren sus datos, porque no guardamos su nombre.',
+ agree:'Acepto y deseo participar',decline:'No deseo participar',needConsent:'Marque todas las afirmaciones y elija una opción sobre el uso posterior de sus datos.',
+ declinedT:'Gracias por su tiempo',declinedP:'No se registró ningún dato. Ya puede cerrar esta ventana.',
+ codeAgain:c=>`Su código personal: ${c}. Guárdelo si en algún momento quiere pedir que se borren sus datos.`,
+ noteT:'Antes de empezar',
+ noteP1:'La presentación visual de los videos se simplificó a propósito: se eliminó el fondo original y todos los videos tienen el mismo fondo y un estilo de dibujo sencillo. Por eso pueden verse algo artificiales.',
+ noteP2:'Esto es intencional, para que su atención esté en los movimientos y no en el aspecto del animal ni en su entorno.',
+ noteP3:'Los videos no tienen sonido y se reproducen solos. Mírelos completos, sin cambiar de pestaña.',
+ bT:(b,nb)=>`Parte ${b} de ${nb}`,
+ intro1:n=>`Verá ${n} videos cortos de un manatí, uno tras otro. Fíjese en cómo se mueve. Al terminar responderá unas preguntas sobre sus movimientos.`,
+ intro2:n=>`Ahora verá ${n} videos de manatíes reales. Obsérvelos con atención para ver cómo se mueve un manatí real. En esta parte no tendrá que responder preguntas.`,
+ intro3:n=>`Ahora verá otros ${n} videos cortos de un manatí. Al terminar responderá las mismas preguntas que en la Parte 1.`,
+ beginB:'Empezar',clipN:(b,i,n)=>`Parte ${b} · Video ${i} de ${n}`,watching:'Mire el video hasta el final',loadErr:'No se pudo cargar este video.',play:'Reproducir',next:'Siguiente',toQs:'Ir a las preguntas',toNext:'Continuar',
  qT:b=>`Parte ${b} · Preguntas`,qP:n=>`Piense en los ${n} videos que acaba de ver. Responda solo sobre cómo se movía el manatí, no sobre cómo se veía. Use su primera impresión.`,
- secMove:'Los movimientos',hint10:'1 = el valor más bajo, 10 = el más alto.',
+ hint10:'1 = el valor más bajo, 10 = el más alto.',
+ q_realistic:'¿Qué tan realistas le parecieron los movimientos del manatí?',lo_realistic:'Nada realistas',hi_realistic:'Totalmente realistas',
  q_natural:'En general, ¿qué tan natural le pareció la forma en que se movía el manatí?',lo_natural:'Nada natural',hi_natural:'Totalmente natural',
  q_fluid:'¿Qué tan fluidos (suaves y continuos) fueron sus movimientos?',lo_fluid:'Muy bruscos o entrecortados',hi_fluid:'Muy fluidos',
- q_pace:'¿Qué tan creíble le pareció el ritmo de su nado?',lo_pace:'Nada creíble',hi_pace:'Totalmente creíble',
  q_coord:'¿Qué tan coordinados le parecieron los movimientos del cuerpo, la cola y las aletas?',lo_coord:'Nada coordinados',hi_coord:'Totalmente coordinados',
  q_like:'¿Cuánto le gustó cómo se movía el manatí?',lo_like:'Nada',hi_like:'Muchísimo',
- secFeel:'Cómo se sintió con esos movimientos',hint9:'Elija el número que mejor describa cómo se sintió mientras veía moverse al manatí.',
- q_valence:'¿Qué tan agradable o desagradable le resultó ver cómo se movía el manatí?',lo_valence:'Muy desagradable',hi_valence:'Muy agradable',
- q_arousal:'Mientras lo veía moverse, ¿qué tan calmado o activado se sintió?',lo_arousal:'Muy calmado, relajado',hi_arousal:'Muy activado, alerta',
- q_comfort:'¿Qué tan cómodo o incómodo le hicieron sentir esos movimientos?',lo_comfort:'Muy incómodo',hi_comfort:'Muy cómodo',
- cT:(x,y)=>`Comparar la Parte ${x} con la Parte ${y}`,
- cP:(x,y)=>`Piense en los videos de la Parte ${x} y en los de la Parte ${y}. Responda solo sobre cómo se movía el manatí, no sobre cómo se veía.`,
- cP3:'Use los videos de la Parte 2 como punto de comparación: compare cómo se movía el manatí en la Parte 3 con cómo se movía en la Parte 2.',
- c_noticed:(x,y)=>`¿Notó alguna diferencia en la forma de moverse del manatí entre la Parte ${x} y la Parte ${y}?`,n0:'No, se movía igual',n1:'No estoy seguro/a',n2:'Sí, noté diferencias',
- c_amount:'¿Qué tan diferentes fueron los movimientos?',lo_amount:'Casi iguales',hi_amount:'Muy diferentes',
- c_kind:'La diferencia que notó estaba en:',k_move:'El movimiento del manatí',k_both:'El movimiento y la apariencia',k_look:'La apariencia del manatí',
- c_aspects:'¿En qué notó la diferencia? (puede marcar varias)',as_speed:'El ritmo del nado',as_fluid:'La suavidad del movimiento',as_turns:'Los giros y cambios de dirección',as_tail:'El movimiento de la cola',as_flip:'El movimiento de las aletas',as_body:'La postura del cuerpo',as_resp:'Cómo subía, bajaba o se detenía',as_other:'Otra cosa',otherPh:'¿Cuál?',
- c_natural:'¿En cuál parte los movimientos le parecieron más naturales?',nat_x:x=>`En la Parte ${x}`,nat_same:'Igual de naturales',nat_y:y=>`En la Parte ${y}`,
- c_similar:'¿Qué tanto se parecían los movimientos de la Parte 3 a los de la Parte 2?',lo_similar:'Nada parecidos',hi_similar:'Idénticos',
- c_feel:(x,y)=>`Comparado con la Parte ${x}, ¿cómo se sintió viendo los movimientos de la Parte ${y}?`,lo_feel:'Mucho más incómodo/a',mid_feel:'Igual',hi_feel:'Mucho más cómodo/a',
- c_why:'Si quiere, cuente con sus palabras qué notó (opcional).',
- sending:'Guardando sus respuestas…',sentOk:'Sus respuestas quedaron guardadas. Ya puede cerrar esta ventana.',
+ saveNext:'Guardar y continuar',need:'Responda todas las preguntas para continuar.',
+ aboutT:'Para terminar',aboutP:'Dos preguntas breves. No hay respuestas correctas ni incorrectas.',
+ age:'Edad (en años)',agePh:'Ej.: 24',ageErr:'Escriba su edad en números (18 a 99).',
+ seen:'¿Había visto manatíes antes de este estudio?',seen0:'No, nunca había visto un manatí',seen1:'Sí, solo en videos',seen2:'Sí, solo en persona',seen3:'Sí, en videos y en persona',
+ endQ:'Comentarios (opcional): ¿notó algo en la forma de moverse del manatí que le llamara la atención?',send:'Enviar respuestas',
+ sending:'Guardando sus respuestas…',thanksT:'¡Gracias por participar!',sentOk:'Sus respuestas quedaron guardadas. Ya puede cerrar esta ventana.',
  sendErr:'No se pudieron enviar sus respuestas por un problema de conexión.',retry:'Intentar de nuevo',
  backup:'Si sigue sin funcionar, descargue sus respuestas y envíelas a la persona investigadora.',dlBackup:'Descargar mis respuestas',
- oT:'Panel del investigador (versión en línea)',oIntro:'Los participantes no ven este panel. Las respuestas se envían por medio de DataPipe a la carpeta de Google Drive que eligió en DataPipe.',
+ resumed:'Continuamos donde lo dejó.',doneT:'Ya completó este estudio',doneP:'Sus respuestas ya fueron enviadas. ¡Gracias!',
+ /* researcher panel */
+ oT:'Panel del investigador',oIntro:'Los participantes no ven este panel. Las respuestas se envían por medio de DataPipe a la carpeta de Google Drive que eligió en DataPipe.',
  oDP:'Conexión con DataPipe',oDPok:id=>`ID de DataPipe configurado: ${id}`,oDPno:'Falta el ID de DataPipe: escríbalo en config.js (datapipeId).',
  oTest:'Enviar un archivo de prueba',oTesting:'Enviando…',oTestOk:'Prueba enviada. Revise que aparezca un archivo "prueba_…" en su carpeta de Google Drive (puede tardar un minuto).',oTestErr:e=>`No se pudo enviar la prueba: ${e}`,
- oPool:(a,b,n)=>`Banco de videos: ${a} generados y ${b} reales. Cada participante ve ${n} por parte.`,
- oPoolWarn:'Hay menos de dos partes de videos generados distintos: algunos se repetirán en la Parte 3.',oRealWarn:n=>`Hay menos de ${n} videos reales: la Parte 2 tendrá menos videos.`,
- oIA:'Videos generados (Partes 1 y 3)',oReal:'Videos reales (Parte 2)',oCheck:'Revisar videos',oChecking:'Revisando videos…',
- oLinks:'Enlaces útiles',oLinkTest:'Probar el estudio con el botón «Saltar»:',oLinkEn:'Versión en inglés:',
- resumed:'Continuamos donde lo dejó.',doneT:'Ya completó este estudio',doneP:'Sus respuestas ya fueron enviadas. ¡Gracias!',
- oReset:'Borrar el progreso de esta pestaña',oResetOk:'Progreso borrado. El estudio empezará desde el inicio.',oResetHint:'El avance solo se conserva al recargar la página; al cerrar la pestaña o el navegador se borra solo. Este botón lo borra sin cerrar la pestaña (igual que abrir el enlace con ?nuevo=1).',
- saveNext:'Guardar y continuar',need:'Responda todas las preguntas para continuar.',
- aboutT:'Para terminar: sobre usted',aboutP:'Dos preguntas breves. No hay respuestas correctas ni incorrectas.',
- age:'Edad (en años)',agePh:'Ej.: 24',ageErr:'Escriba su edad en números (18 a 99).',
- secFreq:'Uso de tecnologías inmersivas',
- freqQ:'¿Con qué frecuencia usa cada una de estas tecnologías?',
- freq_vr:'Realidad virtual (RV) · visor como Meta Quest, HTC Vive, PlayStation VR',
- freq_ar:'Realidad aumentada (RA) · contenido digital sobre el mundo real, p. ej. filtros, Pokémon GO, apps de RA',
- freq_imm:'Otras experiencias inmersivas · videos 360°, domos o cines inmersivos, simuladores',
- f0:'Nunca',f1:'Menos de una vez al año',f2:'Algunas veces al año',f3:'Al menos una vez al mes',f4:'Al menos una vez por semana',
- secAtt:'Actitudes',attQ:'¿Qué tan de acuerdo está con cada frase?',
- att_interest:'Me interesa usar realidad virtual o aumentada.',
- att_comfort:'Me siento cómodo/a usando tecnologías inmersivas.',
- att_useful:'La realidad virtual o aumentada puede ayudar a conocer y cuidar a los animales y la naturaleza.',
- att_animals:'Me interesan los animales marinos.',
- a1:'Totalmente en desacuerdo',a2:'En desacuerdo',a3:'Ni de acuerdo ni en desacuerdo',a4:'De acuerdo',a5:'Totalmente de acuerdo',
- secAnim:'Animales',
- animVid:'¿Con qué frecuencia ve videos o documentales de animales?',
- v0:'Nunca o casi nunca',v1:'Algunas veces al año',v2:'Algunas veces al mes',v3:'Cada semana',
- seen:'¿Había visto manatíes antes de este estudio?',seen0:'No, nunca había visto un manatí',seen1:'Sí, solo en videos',seen2:'Sí, solo en persona',seen3:'Sí, en videos y en persona',
- choose:'Elija una opción',
- endQ:'Comentarios (opcional): ¿notó algo en la forma de moverse del manatí que le llamara la atención?',send:'Enviar respuestas',
- thanksT:'¡Gracias por participar!',thanks:'Su participación terminó.',newP:'Nuevo participante',
- aT:'Panel del investigador',aIntro:'Los participantes no ven este panel. Los clips se leen de la carpeta clips_estudio y cada participante se guarda como una fila de CSV en la carpeta resultados.',
- aClips:'Clips',aSet:s=>s==='R'?'Reales · siempre en la Parte 2':`Generados · grupo ${s}`,aSetHint:'A cada participante le toca al azar el grupo A en la Parte 1 y el B en la Parte 3, o al revés (columna ia_set_part1 del CSV). Para cambiar un clip, reemplace el archivo en clips_estudio con el mismo nombre (MP4, 15 s, 1280×720, manatí de costado) y pulse «Recargar videos»: debajo de cada clip se ve su duración y tamaño.',
- aLoaded:'Listo',aLong:'dura más de 15 s: solo se muestran los primeros 15 s',aShort:'dura menos de 15 s',aSize:'no es 1280×720 (conviene que todos los clips tengan el mismo tamaño)',aMissing:'Falta',aReload:'Recargar videos',
- aSkipT:'Botón «Saltar»',aSkipOn:'Mostrar «Saltar» en todas las pantallas (desactívelo con participantes reales)',
- aRes:n=>`Resultados · ${n} participante${n===1?'':'s'}`,aMeansT:'Promedios por parte (1–10)',aNone:'Aún no hay respuestas.',
- aCol:'Parte',aPart:(n,s)=>`Parte ${n} · ${s==='real'?'reales':'generados'}`,aDl:'Descargar CSV',aCp:'Copiar CSV',aCopied:'CSV copiado.',aCopyErr:'No se pudo copiar.',aSaved:'CSV guardado.',aBack:'Ir al estudio',
- aCompT:'Parte 2 ↔ Parte 3: ¿notó diferencias? (% de participantes)',aNoticed:'Sí',aUnsure:'No está seguro/a',aNotNoticed:'No',aMoreX:'Más natural: la primera',aSame:'Igual',aMoreY:'Más natural: la segunda',
- aCode:'Código',aDate:'Fecha',aAge:'Edad',aSkips:'Saltos',aFirst:'Grupo en Parte 1',
- fT:'Carpeta de resultados',fConnect:'Conectar carpeta',fOk:n=>`Guardando en: ${n}/resultados`,fNone:'Sin carpeta conectada: cada archivo se descargará en Descargas.',fPerm:'Hay que volver a dar permiso a la carpeta: pulse «Conectar carpeta».',fUnsupported:'Este navegador no puede guardar en carpetas. Use Chrome o Edge; mientras tanto los archivos se descargan.',fHint:'Elija la carpeta ComprobracionMovimientoManati. Cada participante se guarda como resultados/comparacion_CÓDIGO_fecha.csv y también se agrega a resultados/comparacion_todos.csv.',fNoteOk:'Resultados: se guardan en la carpeta',fNoteNo:'Resultados: carpeta no conectada (vea el panel)',fSaved:n=>`Archivo guardado: ${n}`,fDownloaded:n=>`Archivo descargado: ${n}`,
- lbl_natural:'naturalidad',lbl_fluid:'fluidez',lbl_pace:'ritmo',lbl_coord:'coordinación',lbl_like:'agrado',lbl_valence:'agradable',lbl_arousal:'activación',lbl_comfort:'comodidad'},
-en:{brand:'Motion study',other:'Español',admin:'Researcher panel',loading:'Loading…',
- welcomeT:'Animal motion perception study',
- w1:n=>`Thank you for taking part. You will watch ${3*n} short videos (15 seconds each) of a swimming manatee, in 3 parts of ${n} videos. After each part you will answer a few questions about the movements you saw, and at the end a few brief questions. It takes about 8 minutes.`,
- w2:'Participation is voluntary and anonymous: your name is not stored and you can stop at any time. The videos have no sound.',
- code:'Participant code',consent:'I have read the information, I am 18 or older and I agree to take part.',start:'Start',skip:'Skip',skipAll:'Skip to the end',
- bT:(b,nb)=>`Part ${b} of ${nb}`,bIntro1:n=>`You will watch ${n} short videos in a row. Pay attention to how the manatee moves. When the ${n} videos are over you will answer a few questions.`,
- bIntroN:n=>`You will now watch ${n} more videos. As before, pay attention to how the manatee moves; at the end of this part you will answer the same questions.`,
- bIntro3:n=>`You will now watch the last ${n} videos. As before, pay attention to how the manatee moves. At the end you will answer the same questions plus one question to compare.`,
- beginB:'Start',clipN:(b,i,n)=>`Part ${b} · Video ${i} of ${n}`,watching:'Watch the video to the end',loadErr:'This video could not be loaded.',play:'Play',next:'Next',toQs:'Go to the questions',
+ oOrder:'Contrabalanceo (orden de los grupos A y B)',oOrderP:'Cada participante ve un grupo en la Parte 1 y el otro en la Parte 3. Para que la mitad vea A→B y la otra mitad B→A, active «Condition assignment» en DataPipe. Si no está activo, el orden se elige al azar.',
+ oCond:'Probar la asignación de DataPipe',oCondOk:n=>`DataPipe asignó la condición ${n} (${n%2?'B→A':'A→B'}). La asignación está activa.`,oCondErr:e=>`DataPipe no asignó condición (${e}). El estudio usará orden al azar hasta que active «Condition assignment».`,
+ oLinksT:'Enlaces',oL1:'Estudio (orden automático):',oL2:'Solo orden A→B:',oL3:'Solo orden B→A:',oL4:'Prueba con botón «Saltar»:',oL5:'En inglés:',
+ oSetA:'Grupo A (generados)',oSetB:'Grupo B (generados)',oSetR:'Reales (Parte 2, calibración)',oCheck:'Revisar videos',oChecking:'Revisando videos…',
+ oWarn:(s,n,k)=>`El grupo ${s} tiene ${n} videos y cada parte muestra ${k}.`,
+ oInfo:'Datos de contacto en la información para participantes',oInfoMissing:'Faltan datos en config.js (informacion): ',
+ oReset:'Borrar el progreso de esta pestaña',oResetOk:'Progreso borrado.',aMissing:'No carga',aBack:'Ir al estudio',
+ aLong:'dura más de 15 s: solo se muestran los primeros 15 s',aShort:'dura menos de 15 s',aSize:'no es 1280×720'},
+en:{brand:'Motion study',other:'Español',loading:'Loading…',
+ welcomeT:'Perception of animal movement in videos',
+ welcomeP:'Thank you for your interest in this study. The next screen contains the participant information. Please read it carefully before deciding whether to take part.',
+ continue:'Continue',back:'Back',skip:'Skip',
+ infoT:'Study information',
+ iIntro:'Welcome to our study “Perception of animal movement in videos”. Thank you for your interest in this research project.',
+ iProc:'Procedure of the study',
+ iProcV:n=>`After this information and the consent form, you will watch three groups of short videos of manatees (${n} videos per group, about 15 seconds each and without sound). After the first and the third group you will answer a few brief questions about the movements you saw. At the end we will ask your age and whether you had seen manatees before, and you can leave a comment. The study takes about 10 minutes and is done online, on a computer, tablet or phone. Only people aged 18 or over can take part.`,
+ iProc2:'The page records your answers, your age, the language you chose, how many videos you watched to the end, your screen size, whether you use a phone and how long you took. These data are linked only to your personal code.',
+ iRisk:'Risks',iRiskV:'The study does not involve any health risks. Looking at the screen may cause temporary discomfort; if so, you can take a break or leave the study.',
+ iVol:'Voluntariness and anonymity',
+ iVolV:'Participation is voluntary. You may leave the study at any time, without giving reasons and without incurring any disadvantages, by closing the page. If you leave before the end, none of your answers are stored. The results will be published in anonymous form, without your data being able to be assigned to you personally.',
+ iPriv:'Privacy',
+ iPrivV:y=>`The page does not ask for your name, e-mail or other contact details. Your answers are stored pseudonymously, under a random code that will be shown to you before you start and that only you know; no one can associate your data with your name. The pseudonymised data will be kept for at least ${y} years in the research team’s cloud storage. Whenever you wish, you can request the deletion of your data: you do not have to tell us your name, only your code.`,
+ iComp:'Compensation',
+ iEth:'Ethical approval',
+ iContact:'Contact details',iContactV:'If you have any questions, please contact us at the address above.',
+ iPrint:'Save or print this information',
+ toConsent:'Go to the consent form',
+ consentT:'Consent form',consentStudy:'Study: Perception of animal movement in videos',
+ consentP:'Please tick each statement to confirm that you agree:',
+ c1:'I have been informed in writing about the study title and the study procedure, and I can save or print a copy of this information.',
+ c2:'I take part voluntarily and know that I can leave the study at any time, without giving reasons and without incurring any disadvantages.',
+ c3:y=>`I agree with the described collection and processing of my data. I know that they are stored pseudonymously under a random code that only I know, that they will be kept for at least ${y} years, and that I can request their deletion at any time by giving my code.`,
+ c4:'I am 18 years of age or older.',
+ c5:'I agree to take part in this study.',
+ furtherQ:'Please indicate your choice regarding the further use of your data:',
+ furtherY:'Yes, I give permission for my data to be used in research beyond this study.',
+ furtherN:'No, I do not give permission for my data to be used beyond this study.',
+ codeT:'Your personal code',codeP:'Please write this code down and keep it. It is the only way to request the deletion of your data, because we do not store your name.',
+ agree:'I agree and want to take part',decline:'I do not want to take part',needConsent:'Please tick every statement and choose an option about the further use of your data.',
+ declinedT:'Thank you for your time',declinedP:'No data have been recorded. You can close this window now.',
+ codeAgain:c=>`Your personal code: ${c}. Keep it in case you want to request the deletion of your data.`,
+ noteT:'Before you start',
+ noteP1:'The visual presentation of the videos has been deliberately simplified: the original background has been removed, and all videos share the same background and a simple drawing style. This is why they may look somewhat artificial.',
+ noteP2:'This is intentional, so that your attention is on the movements rather than on the animal’s appearance or its surroundings.',
+ noteP3:'The videos have no sound and play on their own. Please watch each one to the end without switching tabs.',
+ bT:(b,nb)=>`Part ${b} of ${nb}`,
+ intro1:n=>`You will watch ${n} short videos of a manatee, one after another. Pay attention to how it moves. Afterwards you will answer a few questions about its movements.`,
+ intro2:n=>`You will now watch ${n} videos of real manatees. Watch them carefully to see how a real manatee moves. There are no questions in this part.`,
+ intro3:n=>`You will now watch ${n} more short videos of a manatee. Afterwards you will answer the same questions as in Part 1.`,
+ beginB:'Start',clipN:(b,i,n)=>`Part ${b} · Video ${i} of ${n}`,watching:'Watch the video to the end',loadErr:'This video could not be loaded.',play:'Play',next:'Next',toQs:'Go to the questions',toNext:'Continue',
  qT:b=>`Part ${b} · Questions`,qP:n=>`Think about the ${n} videos you just watched. Answer only about how the manatee moved, not how it looked. Go with your first impression.`,
- secMove:'The movements',hint10:'1 = lowest, 10 = highest.',
+ hint10:'1 = lowest, 10 = highest.',
+ q_realistic:'How realistic did the manatee’s movements seem to you?',lo_realistic:'Not realistic at all',hi_realistic:'Completely realistic',
  q_natural:'Overall, how natural did the way the manatee moved seem to you?',lo_natural:'Not natural at all',hi_natural:'Completely natural',
  q_fluid:'How fluid (smooth and continuous) were its movements?',lo_fluid:'Very jerky or choppy',hi_fluid:'Very fluid',
- q_pace:'How believable was the rhythm of its swimming?',lo_pace:'Not believable',hi_pace:'Completely believable',
  q_coord:'How coordinated did the movements of the body, tail and flippers seem?',lo_coord:'Not coordinated',hi_coord:'Fully coordinated',
  q_like:'How much did you like the way the manatee moved?',lo_like:'Not at all',hi_like:'Very much',
- secFeel:'How those movements made you feel',hint9:'Choose the number that best describes how you felt while watching the manatee move.',
- q_valence:'How pleasant or unpleasant was it to watch the way the manatee moved?',lo_valence:'Very unpleasant',hi_valence:'Very pleasant',
- q_arousal:'While you watched it move, how calm or aroused did you feel?',lo_arousal:'Very calm, relaxed',hi_arousal:'Very aroused, alert',
- q_comfort:'How comfortable or uncomfortable did those movements make you feel?',lo_comfort:'Very uncomfortable',hi_comfort:'Very comfortable',
- cT:(x,y)=>`Compare Part ${x} with Part ${y}`,
- cP:(x,y)=>`Think about the videos in Part ${x} and those in Part ${y}. Answer only about how the manatee moved, not how it looked.`,
- cP3:'Use the Part 2 videos as the point of comparison: compare how the manatee moved in Part 3 with how it moved in Part 2.',
- c_noticed:(x,y)=>`Did you notice any difference in the way the manatee moved between Part ${x} and Part ${y}?`,n0:'No, it moved the same way',n1:'I am not sure',n2:'Yes, I noticed differences',
- c_amount:'How different were the movements?',lo_amount:'Almost the same',hi_amount:'Very different',
- c_kind:'The difference you noticed was in:',k_move:'The manatee’s movement',k_both:'Both movement and appearance',k_look:'The manatee’s appearance',
- c_aspects:'Where did you notice the difference? (you can tick several)',as_speed:'The swimming rhythm',as_fluid:'The smoothness of the movement',as_turns:'The turns and changes of direction',as_tail:'The tail movement',as_flip:'The flipper movement',as_body:'The body posture',as_resp:'How it rose, sank or stopped',as_other:'Something else',otherPh:'What?',
- c_natural:'In which part did the movements seem more natural?',nat_x:x=>`In Part ${x}`,nat_same:'Equally natural',nat_y:y=>`In Part ${y}`,
- c_similar:'How similar were the Part 3 movements to the Part 2 movements?',lo_similar:'Not similar',hi_similar:'Identical',
- c_feel:(x,y)=>`Compared with Part ${x}, how did you feel watching the movements in Part ${y}?`,lo_feel:'Much more uncomfortable',mid_feel:'The same',hi_feel:'Much more comfortable',
- c_why:'If you like, describe in your own words what you noticed (optional).',
- sending:'Saving your answers…',sentOk:'Your answers have been saved. You can close this window now.',
+ saveNext:'Save and continue',need:'Please answer every question to continue.',
+ aboutT:'To finish',aboutP:'Two brief questions. There are no right or wrong answers.',
+ age:'Age (in years)',agePh:'e.g. 24',ageErr:'Type your age as a number (18 to 99).',
+ seen:'Had you seen manatees before this study?',seen0:'No, I had never seen a manatee',seen1:'Yes, only in videos',seen2:'Yes, only in person',seen3:'Yes, in videos and in person',
+ endQ:'Comments (optional): did you notice anything about the way the manatee moved that caught your attention?',send:'Submit answers',
+ sending:'Saving your answers…',thanksT:'Thank you for taking part!',sentOk:'Your answers have been saved. You can close this window now.',
  sendErr:'Your answers could not be sent because of a connection problem.',retry:'Try again',
  backup:'If it still does not work, download your answers and send them to the researcher.',dlBackup:'Download my answers',
- oT:'Researcher panel (online version)',oIntro:'Participants do not see this panel. Answers go through DataPipe to the Google Drive folder you chose in DataPipe.',
+ resumed:'Picking up where you left off.',doneT:'You have already completed this study',doneP:'Your answers were already sent. Thank you!',
+ oT:'Researcher panel',oIntro:'Participants do not see this panel. Answers go through DataPipe to the Google Drive folder you chose in DataPipe.',
  oDP:'DataPipe connection',oDPok:id=>`DataPipe ID set: ${id}`,oDPno:'The DataPipe ID is missing: write it in config.js (datapipeId).',
  oTest:'Send a test file',oTesting:'Sending…',oTestOk:'Test sent. Check that a "prueba_…" file appears in your Google Drive folder (it can take a minute).',oTestErr:e=>`The test could not be sent: ${e}`,
- oPool:(a,b,n)=>`Video pool: ${a} generated and ${b} real. Each participant sees ${n} per part.`,
- oPoolWarn:'There are fewer than two parts of distinct generated videos: some will repeat in Part 3.',oRealWarn:n=>`There are fewer than ${n} real videos: Part 2 will have fewer videos.`,
- oIA:'Generated videos (Parts 1 and 3)',oReal:'Real videos (Part 2)',oCheck:'Check videos',oChecking:'Checking videos…',
- oLinks:'Useful links',oLinkTest:'Try the study with the “Skip” button:',oLinkEn:'English version:',
- resumed:'Picking up where you left off.',doneT:'You have already completed this study',doneP:'Your answers were already sent. Thank you!',
- oReset:'Clear the progress in this tab',oResetOk:'Progress cleared. The study will start from the beginning.',oResetHint:'Progress is only kept across a page reload; closing the tab or the browser clears it automatically. This button clears it without closing the tab (same as opening the link with ?nuevo=1).',
- saveNext:'Save and continue',need:'Please answer every question to continue.',
- aboutT:'To finish: about you',aboutP:'Two brief questions. There are no right or wrong answers.',
- age:'Age (in years)',agePh:'e.g. 24',ageErr:'Type your age as a number (18 to 99).',
- secFreq:'Use of immersive technology',
- freqQ:'How often do you use each of these technologies?',
- freq_vr:'Virtual reality (VR) · a headset such as Meta Quest, HTC Vive, PlayStation VR',
- freq_ar:'Augmented reality (AR) · digital content over the real world, e.g. filters, Pokémon GO, AR apps',
- freq_imm:'Other immersive experiences · 360° videos, immersive domes or cinemas, simulators',
- f0:'Never',f1:'Less than once a year',f2:'A few times a year',f3:'At least once a month',f4:'At least once a week',
- secAtt:'Attitudes',attQ:'How much do you agree with each statement?',
- att_interest:'I am interested in using virtual or augmented reality.',
- att_comfort:'I feel comfortable using immersive technologies.',
- att_useful:'Virtual or augmented reality can help people learn about and protect animals and nature.',
- att_animals:'I am interested in marine animals.',
- a1:'Strongly disagree',a2:'Disagree',a3:'Neither agree nor disagree',a4:'Agree',a5:'Strongly agree',
- secAnim:'Animals',
- animVid:'How often do you watch animal videos or documentaries?',
- v0:'Never or almost never',v1:'A few times a year',v2:'A few times a month',v3:'Every week',
- seen:'Had you seen manatees before this study?',seen0:'No, I had never seen a manatee',seen1:'Yes, only in videos',seen2:'Yes, only in person',seen3:'Yes, in videos and in person',
- choose:'Choose one',
- endQ:'Comments (optional): did you notice anything about the way the manatee moved that caught your attention?',send:'Submit answers',
- thanksT:'Thank you for taking part!',thanks:'Your participation is complete.',newP:'New participant',
- aT:'Researcher panel',aIntro:'Participants do not see this panel. Clips are read from the clips_estudio folder and each participant is saved as one CSV row in the resultados folder.',
- aClips:'Clips',aSet:s=>s==='R'?'Real · always in Part 2':`Generated · set ${s}`,aSetHint:'Each participant is randomly given set A in Part 1 and set B in Part 3, or the other way round (column ia_set_part1 in the CSV). To change a clip, replace the file in clips_estudio with the same name (MP4, 15 s, 1280×720, manatee seen from the side) and press “Reload videos”: each clip shows its length and size underneath.',
- aLoaded:'Ready',aLong:'longer than 15 s: only the first 15 s are shown',aShort:'shorter than 15 s',aSize:'not 1280×720 (all clips should be the same size)',aMissing:'Missing',aReload:'Reload videos',
- aSkipT:'“Skip” button',aSkipOn:'Show “Skip” on every screen (turn off for real participants)',
- aRes:n=>`Results · ${n} participant${n===1?'':'s'}`,aMeansT:'Means by part (1–10)',aNone:'No answers yet.',
- aCol:'Part',aPart:(n,s)=>`Part ${n} · ${s==='real'?'real':'generated'}`,aDl:'Download CSV',aCp:'Copy CSV',aCopied:'CSV copied.',aCopyErr:'Could not copy.',aSaved:'CSV saved.',aBack:'Go to the study',
- aCompT:'Part 2 ↔ Part 3: noticed differences? (% of participants)',aNoticed:'Yes',aUnsure:'Not sure',aNotNoticed:'No',aMoreX:'More natural: the first',aSame:'Same',aMoreY:'More natural: the second',
- aCode:'Code',aDate:'Date',aAge:'Age',aSkips:'Skips',aFirst:'Set in Part 1',
- fT:'Results folder',fConnect:'Connect folder',fOk:n=>`Saving to: ${n}/resultados`,fNone:'No folder connected: each file will be downloaded to Downloads.',fPerm:'The folder needs permission again: press “Connect folder”.',fUnsupported:'This browser cannot save into folders. Use Chrome or Edge; meanwhile files are downloaded.',fHint:'Choose the ComprobracionMovimientoManati folder. Each participant is saved as resultados/comparacion_CODE_date.csv and also appended to resultados/comparacion_todos.csv.',fNoteOk:'Results: saved to the folder',fNoteNo:'Results: folder not connected (see panel)',fSaved:n=>`File saved: ${n}`,fDownloaded:n=>`File downloaded: ${n}`,
- lbl_natural:'natural',lbl_fluid:'fluid',lbl_pace:'pace',lbl_coord:'coordination',lbl_like:'liking',lbl_valence:'pleasant',lbl_arousal:'arousal',lbl_comfort:'comfort'}
+ oOrder:'Counterbalancing (order of sets A and B)',oOrderP:'Each participant sees one set in Part 1 and the other in Part 3. To have half see A→B and half B→A, turn on “Condition assignment” in DataPipe. If it is off, the order is chosen at random.',
+ oCond:'Test DataPipe assignment',oCondOk:n=>`DataPipe assigned condition ${n} (${n%2?'B→A':'A→B'}). Assignment is active.`,oCondErr:e=>`DataPipe did not assign a condition (${e}). The study will use a random order until “Condition assignment” is turned on.`,
+ oLinksT:'Links',oL1:'Study (automatic order):',oL2:'A→B order only:',oL3:'B→A order only:',oL4:'Test with “Skip” button:',oL5:'In Spanish:',
+ oSetA:'Set A (generated)',oSetB:'Set B (generated)',oSetR:'Real (Part 2, calibration)',oCheck:'Check videos',oChecking:'Checking videos…',
+ oWarn:(s,n,k)=>`Set ${s} has ${n} videos and each part shows ${k}.`,
+ oInfo:'Contact details in the participant information',oInfoMissing:'Missing in config.js (informacion): ',
+ oReset:'Clear the progress in this tab',oResetOk:'Progress cleared.',aMissing:'Does not load',aBack:'Go to the study',
+ aLong:'longer than 15 s: only the first 15 s are shown',aShort:'shorter than 15 s',aSize:'not 1280×720'}
 };
-const BCOLS=b=>[`p${b}_source`,`p${b}_clips`,`p${b}_watched`,...MQ.map(q=>`p${b}_${q}`),...FQ.map(q=>`p${b}_${q}`)];
-const COLS=['participant','started_at','finished_at','lang','screen','mobile',...BCOLS(1),...BCOLS(2),...BCOLS(3),'c23_noticed','c23_amount','c23_aspects','c23_aspect_other','age','seen_manatees','final_comment','skipped','resumed','total_sec'];
+const PER=Math.max(1,Math.min(+C.videosPorParte||5,SETS.A.length||5,SETS.B.length||5));
+const COLS=['participant','started_at','finished_at','lang','consent_at','data_further_use','screen','mobile','set_order','order_source',
+ 'p1_set','p1_clips','p1_watched',...MQ.map(q=>'p1_'+q),
+ 'p2_clips','p2_watched',
+ 'p3_set','p3_clips','p3_watched',...MQ.map(q=>'p3_'+q),
+ 'age','seen_manatees','final_comment','skipped','resumed','total_sec'];
 
+/* ---------------------------------- helpers ---------------------------------- */
 const app=document.getElementById('app');
-let lang='es', cfg={showSkip:false, have:{}};
-let R=null, plan=null;
+let lang='es', cfg={showSkip:false};
+let R=null, plan=null, ST=null;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const L=(k,...a)=>{const v=T[lang][k];return typeof v==='function'?v(...a):(v??k)};
 const K=(k,...a)=>` data-k="${k}"${a.length?` data-a='${esc(JSON.stringify(a))}'`:''}`;
@@ -287,24 +296,24 @@ function newCode(){return 'P-'+Date.now().toString(36).slice(-4).toUpperCase()+M
 const skipBtn=(id,key='skip')=>cfg.showSkip?`<button type="button" class="skip" id="${id}"${K(key)}>${L(key)}</button>`:'';
 const markSkip=what=>{if(R)R.skipped.push(what)};
 const path=c=>VID+c;
+function stamp(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
+function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+const csvCell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const csvRow=r=>COLS.map(c=>csvCell(r[c])).join(',');
 
-/* ---------- Saved progress: a reload resumes at the same screen ----------
-   Kept in sessionStorage: it survives a reload of the same tab, but is gone once the tab or browser is closed.
-   ?nuevo=1 clears it. */
-const PKEY='manati_online_progreso_v1', PMAX=24*3600*1000;
+/* ---------- saved progress: survives a reload of the tab, cleared when the tab is closed ---------- */
+const PKEY='manati_online_v2_progreso', PMAX=24*3600*1000;
 const pstore={get(k,d){try{return JSON.parse(sessionStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del(k){try{sessionStorage.removeItem(k)}catch(e){}}};
-let ST=null;          /* {R, plan, step:{s,b,k}, draft:{key,data}, done, out, t} */
 const stepKey=st=>JSON.stringify(st||{});
 function saveProgress(){if(!ST)return;ST.t=Date.now();pstore.set(PKEY,ST)}
 function setStep(s,b,k){if(!ST)return;const st={s,b,k};if(stepKey(st)!==stepKey(ST.step)){ST.step=st;ST.draft=null}saveProgress()}
 function loadProgress(){const p=pstore.get(PKEY,null);if(!p||!p.t||Date.now()-p.t>PMAX||!p.R){pstore.del(PKEY);return null}return p}
 function clearProgress(){ST=null;pstore.del(PKEY)}
-/* keep what was typed or ticked on a form screen, and put it back after a reload */
 function bindDraft(form,after){
   const key=stepKey(ST&&ST.step);
   const d=ST&&ST.draft&&ST.draft.key===key?ST.draft.data:null;
   if(d){[...form.elements].forEach(el=>{const n=el.name||el.id;if(!n||!(n in d))return;const v=d[n];
-    if(el.type==='radio')el.checked=String(v)===el.value;else if(el.type==='checkbox')el.checked=Array.isArray(v)&&v.includes(el.value);else if('value' in el)el.value=v});
+    if(el.type==='radio')el.checked=String(v)===el.value;else if(el.type==='checkbox')el.checked=Array.isArray(v)?v.includes(el.value):!!v;else if('value' in el)el.value=v});
     if(after)after()}
   const grab=()=>{if(!ST)return;const data={};[...form.elements].forEach(el=>{const n=el.name||el.id;if(!n||el.type==='submit'||el.type==='button')return;
     if(el.type==='radio'){if(el.checked)data[n]=el.value}else if(el.type==='checkbox'){(data[n]=data[n]||[]);if(el.checked)data[n].push(el.value)}else data[n]=el.value});
@@ -313,155 +322,163 @@ function bindDraft(form,after){
 }
 function resumeBanner(){const n=document.createElement('p');n.className='muted';n.style.cssText='margin:0 0 10px;font-weight:600';n.dataset.k='resumed';n.textContent=L('resumed');app.prepend(n)}
 
-/* ---------- Which clip files exist next to this page ---------- */
-function exists(p){return new Promise(res=>{const v=document.createElement('video');let done=false;const end=ok=>{if(done)return;done=true;v.removeAttribute('src');v.load();res(ok)};
-  v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>end(true);v.onerror=()=>end(false);setTimeout(()=>end(false),6000);v.src=p;})}
-function measure(p){return new Promise(res=>{const v=document.createElement('video');let done=false;const end=m=>{if(done)return;done=true;v.removeAttribute('src');v.load();res(m)};
-  v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>end({d:v.duration,w:v.videoWidth,h:v.videoHeight});v.onerror=()=>end(null);setTimeout(()=>end(null),20000);v.src=p;})}
-async function measureAll(){ /* a few at a time, with a generous timeout, so slow disks do not drop clips */
-  const all=[...POOL.ia,...POOL.real];cfg.meta={};let i=0;
-  const worker=async()=>{while(i<all.length){const c=all[i++];cfg.meta[c]=await measure(path(c))}};
-  await Promise.all([worker(),worker(),worker(),worker()]);}
-async function probeVideos(){await measureAll();cfg.have={};Object.keys(cfg.meta).forEach(c=>cfg.have[c]=!!cfg.meta[c])}
-function makePlan(){
-  const ia=shuffle(POOL.ia), real=shuffle(POOL.real);
-  const p1=ia.slice(0,PER); let p3=ia.slice(PER,2*PER);
-  if(p3.length<PER){const extra=shuffle(p1).filter(c=>!p3.includes(c));p3=p3.concat(extra).slice(0,PER)}
-  return {parts:[{source:'ia',clips:p1},{source:'real',clips:real.slice(0,PER)},{source:'ia',clips:p3}]};
-}
-
-/* ---------- Sending answers through DataPipe (to Google Drive) ---------- */
+/* ---------- DataPipe (saving answers, counterbalancing) ---------- */
 async function sendDataPipe(filename,text){
   if(!DP_READY)throw new Error('datapipeId');
   const r=await fetch('https://pipe.jspsych.org/api/data/',{method:'POST',headers:{'Content-Type':'application/json',Accept:'*/*'},
     body:JSON.stringify({experimentID:DP_ID,filename,data:text})});
   if(!r.ok){let t='';try{t=await r.text()}catch(e){}
-    if(/FILE_EXISTS/.test(t))return true; /* an earlier attempt already stored it */
+    if(/FILE_EXISTS/.test(t))return true;
     const err=new Error(r.status+' '+t.slice(0,160));err.fatal=r.status===400;throw err}
   return true;
 }
-const csvCell=v=>{v=String(v??'');return /[",\n;]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
-const csvRow=r=>COLS.map(c=>csvCell(r[c])).join(',');
-function stamp(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
-function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
+async function dataPipeCondition(){
+  if(!DP_READY)throw new Error('datapipeId');
+  const ctl=new AbortController();const to=setTimeout(()=>ctl.abort(),6000);
+  try{const r=await fetch('https://pipe.jspsych.org/api/condition/',{method:'POST',headers:{'Content-Type':'application/json',Accept:'*/*'},body:JSON.stringify({experimentID:DP_ID}),signal:ctl.signal});
+    const t=await r.text();let j={};try{j=JSON.parse(t)}catch(e){}
+    if(!r.ok||typeof j.condition!=='number')throw new Error((j.error||r.status)+'');
+    return j.condition}
+  finally{clearTimeout(to)}
+}
+async function chooseOrder(){
+  const q=(new URLSearchParams(location.search).get('orden')||'').toUpperCase();
+  if(q==='AB'||q==='BA')return {order:q,source:'url'};
+  try{const c=await dataPipeCondition();return {order:c%2?'BA':'AB',source:'datapipe'}}
+  catch(e){console.warn('condition',e);return {order:Math.random()<.5?'AB':'BA',source:'random'}}
+}
 async function writeParticipant(r){
   if(!r._file)r._file=`${r.participant.replace(/[^\w-]/g,'_')}_${stamp(new Date())}_${Math.random().toString(36).slice(2,6)}.csv`;
   if(ST)saveProgress();
-  const name=r._file;
-  const text=COLS.join(',')+'\n'+csvRow(r)+'\n';
+  const name=r._file, text=COLS.join(',')+'\n'+csvRow(r)+'\n';
   for(let i=0;i<3;i++){try{await sendDataPipe(name,text);return {ok:true,name,text}}catch(e){console.warn('DataPipe',e);if(e.fatal||!DP_READY)break;await new Promise(z=>setTimeout(z,1500*(i+1)))}}
   return {ok:false,name,text};
 }
 
-/* ---------- Screen 1: information and consent ---------- */
+/* ---------------------------------- screens ---------------------------------- */
 function welcome(){
   rail(0);
-  app.innerHTML=`<h1${K('welcomeT')}>${L('welcomeT')}</h1><p${K('w1',PER)}>${L('w1',PER)}</p><p${K('w2')}>${L('w2')}</p>
-  <label class="check"><input type="checkbox" id="ok"> ${S('consent')}</label>
-  <div class="row end"><button class="go" id="go" disabled${K('start')}>${L('start')}</button></div>`;
-  const ok=document.getElementById('ok'), go=document.getElementById('go');
-  const chk=()=>{go.disabled=!ok.checked};
-  app.oninput=chk;app.onchange=chk;chk();
-  go.onclick=()=>{
-    app.oninput=app.onchange=null;
-    plan=makePlan();
-    R={participant:urlCode()||newCode(),started_at:new Date().toISOString(),lang,screen:`${screen.width}x${screen.height}`,mobile:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),skipped:[],_t0:Date.now()};
-    plan.parts.forEach((p,i)=>{R[`p${i+1}_source`]=p.source;R[`p${i+1}_clips`]=p.clips.join(' ');R[`p${i+1}_watched`]=0});
-    R.resumed=0;ST={R,plan,step:null,draft:null};
-    partIntro(0);
-  };
+  app.innerHTML=`<h1${K('welcomeT')}>${L('welcomeT')}</h1><p${K('welcomeP')}>${L('welcomeP')}</p>
+   <div class="row end"><button class="go" id="go"${K('continue')}>${L('continue')}</button></div>`;
+  document.getElementById('go').onclick=info;window.scrollTo(0,0);
 }
-
-/* ---------- Parts: 5 clips in a row, then questions about their movements ---------- */
-function stage(tagHtml){return `<div class="stage"><video id="v" muted playsinline preload="auto"></video>${tagHtml||''}<div class="ov" id="ov"${K('watching')}>${L('watching')}</div><div class="bar"><i></i></div></div>`}
-const MAXSEC=15;
+function info(){
+  rail(0);
+  const yrs=INFO.aniosConservacion||10;
+  const sec=(t,body)=>`<h3${K(t)}>${L(t)}</h3>${body}`;
+  const head=[INFO.investigador,INFO.institucion,INFO.direccion,INFO.correo?`Email: ${INFO.correo}`:''].filter(Boolean);
+  app.innerHTML=`<div class="info">
+   ${head.length?`<p class="muted" style="text-align:right;line-height:1.5;margin-bottom:6px">${head.map(esc).join('<br>')}</p>`:''}
+   <h1${K('infoT')}>${L('infoT')}</h1><p${K('iIntro')}>${L('iIntro')}</p>
+   ${sec('iProc',`<p${K('iProcV',PER)}>${L('iProcV',PER)}</p><p${K('iProc2')}>${L('iProc2')}</p>`)}
+   ${sec('iRisk',`<p${K('iRiskV')}>${L('iRiskV')}</p>`)}
+   ${sec('iVol',`<p${K('iVolV')}>${L('iVolV')}</p>`)}
+   ${sec('iPriv',`<p${K('iPrivV',yrs)}>${esc(L('iPrivV',yrs))}</p>`)}
+   ${INFO.compensacion?sec('iComp',`<p>${esc(typeof INFO.compensacion==='object'?(INFO.compensacion[lang]||INFO.compensacion.es):INFO.compensacion)}</p>`):''}
+   ${INFO.aprobacionEtica?sec('iEth',`<p>${esc(typeof INFO.aprobacionEtica==='object'?(INFO.aprobacionEtica[lang]||INFO.aprobacionEtica.es):INFO.aprobacionEtica)}</p>`):''}
+   ${INFO.supervision?`<p class="muted">${esc(INFO.supervision)}</p>`:''}
+   ${sec('iContact',`<p${K('iContactV')}>${L('iContactV')}</p>`)}
+   <div class="row" style="margin-top:12px"><button id="pr"${K('iPrint')}>${L('iPrint')}</button></div>
+   <div class="row end" style="margin-top:18px"><button id="bk"${K('back')}>${L('back')}</button><button class="go" id="go"${K('toConsent')}>${L('toConsent')}</button></div></div>`;
+  document.getElementById('pr').onclick=()=>window.print();
+  document.getElementById('bk').onclick=welcome;document.getElementById('go').onclick=consent;window.scrollTo(0,0);
+}
+let pendingCode=null;
+function consent(){
+  rail(0);
+  const yrs=INFO.aniosConservacion||10;
+  if(!pendingCode)pendingCode=urlCode()||newCode();
+  const items=['c1','c2','c3','c4','c5'];
+  app.innerHTML=`<h1${K('consentT')}>${L('consentT')}</h1><p class="muted"${K('consentStudy')}>${L('consentStudy')}</p><p${K('consentP')}>${L('consentP')}</p>
+   ${items.map(k=>`<label class="check"><input type="checkbox" class="cc" value="${k}"> ${k==='c3'?S(k,yrs):S(k)}</label>`).join('')}
+   <fieldset class="q"><legend${K('furtherQ')}>${L('furtherQ')}</legend>
+    <div style="clear:both"><label class="check" style="margin:8px 0"><input type="radio" name="further" value="yes"> ${S('furtherY')}</label>
+    <label class="check" style="margin:8px 0"><input type="radio" name="further" value="no"> ${S('furtherN')}</label></div></fieldset>
+   <div class="codebox"><b${K('codeT')}>${L('codeT')}</b><div class="code">${esc(pendingCode)}</div><p class="muted" style="margin:0"${K('codeP')}>${L('codeP')}</p></div>
+   <p class="flash no" id="msg"></p>
+   <div class="row end" style="margin-top:12px"><button id="no"${K('decline')}>${L('decline')}</button><button class="go" id="go" disabled${K('agree')}>${L('agree')}</button></div>`;
+  const boxes=[...app.querySelectorAll('.cc')], go=document.getElementById('go');
+  const further=()=>(app.querySelector('input[name=further]:checked')||{}).value;
+  const chk=()=>{go.disabled=!(boxes.every(b=>b.checked)&&further())};app.querySelectorAll('input').forEach(b=>b.onchange=chk);
+  document.getElementById('no').onclick=()=>{rail(0);app.innerHTML=`<h1${K('declinedT')}>${L('declinedT')}</h1><p${K('declinedP')}>${L('declinedP')}</p>`};
+  go.onclick=async()=>{go.disabled=true;go.textContent=L('loading');
+    const ord=await chooseOrder();
+    const first=ord.order[0], last=ord.order[1];
+    plan={order:ord.order,parts:[
+      {kind:'ia',set:first,clips:shuffle(SETS[first]).slice(0,PER)},
+      {kind:'real',set:'R',clips:shuffle(SETS.R).slice(0,PER)},
+      {kind:'ia',set:last,clips:shuffle(SETS[last]).slice(0,PER)}]};
+    R={participant:pendingCode,started_at:new Date().toISOString(),consent_at:new Date().toISOString(),data_further_use:further(),lang,
+       screen:`${screen.width}x${screen.height}`,mobile:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),
+       set_order:ord.order.split('').join('→'),order_source:ord.source,
+       p1_set:first,p1_clips:plan.parts[0].clips.join(' '),p1_watched:0,
+       p2_clips:plan.parts[1].clips.join(' '),p2_watched:0,
+       p3_set:last,p3_clips:plan.parts[2].clips.join(' '),p3_watched:0,
+       skipped:[],resumed:0,_t0:Date.now()};
+    ST={R,plan,step:null,draft:null};
+    note()};
+  window.scrollTo(0,0);
+}
+function note(){
+  rail(1);setStep('note');
+  app.innerHTML=`<h2${K('noteT')}>${L('noteT')}</h2><p${K('noteP1')}>${L('noteP1')}</p><p${K('noteP2')}>${L('noteP2')}</p><p${K('noteP3')}>${L('noteP3')}</p>
+   <div class="row end"><button class="go" id="go"${K('continue')}>${L('continue')}</button></div>`;
+  document.getElementById('go').onclick=()=>partIntro(0);window.scrollTo(0,0);
+}
+function stage(){return `<div class="stage"><video id="v" muted playsinline preload="auto"></video><div class="ov" id="ov"${K('watching')}>${L('watching')}</div><div class="bar"><i></i></div></div>`}
 function playInto(v,ov){
   const go=()=>v.play().then(()=>{ov.hidden=true}).catch(()=>{ov.hidden=false;ov.removeAttribute('data-k');ov.innerHTML=`<button class="go" type="button" id="pl"${K('play')}>${L('play')}</button>`;document.getElementById('pl').onclick=()=>{v.play();ov.hidden=true}});
   v.addEventListener('canplay',go,{once:true});
   const pb=v.parentElement.querySelector('.bar i');v.ontimeupdate=()=>{const d=Math.min(v.duration||MAXSEC,MAXSEC);if(pb)pb.style.width=Math.min(100,100*v.currentTime/d)+'%';
     if(v.currentTime>=MAXSEC&&!v.paused&&!v.dataset.capped){v.dataset.capped='1';v.pause();v.dispatchEvent(new Event('ended'))}};
 }
+function afterPart(b){ if(b===1)return partIntro(2); return partQs(b); }   /* Part 2 (calibration) has no questions */
 function partIntro(b){
-  if(b>=NB)return about();
-  if(!plan.parts[b].clips.length)return partQs(b);
-  rail(1+b);setStep('intro',b);
-  app.innerHTML=`<h2${K('bT',b+1,NB)}>${L('bT',b+1,NB)}</h2><p${K(b===2?'bIntro3':b?'bIntroN':'bIntro1',plan.parts[b].clips.length)}>${L(b===2?'bIntro3':b?'bIntroN':'bIntro1',plan.parts[b].clips.length)}</p>
+  if(b>2)return about();
+  const n=plan.parts[b].clips.length;
+  if(!n)return afterPart(b);
+  rail(2+b);setStep('intro',b);
+  const key=['intro1','intro2','intro3'][b];
+  app.innerHTML=`<h2${K('bT',b+1,3)}>${L('bT',b+1,3)}</h2><p${K(key,n)}>${L(key,n)}</p>
    <div class="row end">${skipBtn('skb')}<button class="go" id="bg"${K('beginB')}>${L('beginB')}</button></div>`;
   const bg=document.getElementById('bg');bg.onclick=()=>clip(b,0);bg.focus();
-  const skb=document.getElementById('skb');if(skb)skb.onclick=()=>{markSkip(`part${b+1}_videos`);partQs(b)};
+  const skb=document.getElementById('skb');if(skb)skb.onclick=()=>{markSkip(`part${b+1}_videos`);afterPart(b)};
   window.scrollTo(0,0);
 }
 function clip(b,k){
   const list=plan.parts[b].clips, n=list.length;
-  if(k>=n)return partQs(b);
-  rail(1+b);setStep('clip',b,k);
-  const c=list[k], last=k===n-1;
+  if(k>=n)return afterPart(b);
+  rail(2+b);setStep('clip',b,k);
+  const c=list[k], last=k===n-1, btn=last?(b===1?'toNext':'toQs'):'next';
   app.innerHTML=`<h2${K('clipN',b+1,k+1,n)}>${L('clipN',b+1,k+1,n)}</h2>${stage()}
-  <div class="row end"><span id="skw">${skipBtn('sk')}</span><button class="go" id="nx" disabled${K(last?'toQs':'next')}>${L(last?'toQs':'next')}</button></div>`;
+  <div class="row end">${skipBtn('sk')}<button class="go" id="nx" disabled${K(btn)}>${L(btn)}</button></div>`;
   const v=document.getElementById('v'),ov=document.getElementById('ov'),nx=document.getElementById('nx');
   const leave=()=>{v.pause();v.removeAttribute('src');v.load();clip(b,k+1)};
   v.src=path(c);playInto(v,ov);
   if(!last){const pre=document.createElement('video');pre.preload='auto';pre.muted=true;pre.src=path(list[k+1]);window.__pre=pre}
-  v.onended=()=>{if(v.dataset.done)return;v.dataset.done='1';R[`p${b+1}_watched`]++;nx.disabled=false;nx.focus()};
+  v.onended=()=>{if(v.dataset.done)return;v.dataset.done='1';R[`p${b+1}_watched`]++;saveProgress();nx.disabled=false;nx.focus()};
   v.onerror=()=>{ov.hidden=false;ov.dataset.k='loadErr';ov.textContent=L('loadErr');nx.disabled=false;markSkip(`p${b+1}_${c}_error`)};
   const sk=document.getElementById('sk');if(sk)sk.onclick=()=>{markSkip(`p${b+1}_${c}`);leave()};
-  nx.onclick=leave;
-  window.scrollTo(0,0);
+  nx.onclick=leave;window.scrollTo(0,0);
 }
-const scale=(q,n)=>`<fieldset class="q"><legend${K('q_'+q)}>${L('q_'+q)}</legend><div class="scale${n===9?' s9':''}">${
-  Array.from({length:n},(_,i)=>`<label class="sc"><input type="radio" name="${q}" value="${i+1}">${i+1}</label>`).join('')}</div><div class="anch"><span>1 · ${S('lo_'+q)}</span><span>${S('hi_'+q)} · ${n}</span></div></fieldset>`;
+const scale=q=>`<fieldset class="q"><legend${K('q_'+q)}>${L('q_'+q)}</legend><div class="scale">${
+  Array.from({length:10},(_,i)=>`<label class="sc"><input type="radio" name="${q}" value="${i+1}">${i+1}</label>`).join('')}</div><div class="anch"><span>1 · ${S('lo_'+q)}</span><span>${S('hi_'+q)} · 10</span></div></fieldset>`;
 function partQs(b){
-  rail(1+b);setStep('qs',b);
-  app.innerHTML=`<h2${K('qT',b+1)}>${L('qT',b+1)}</h2><p${K('qP',plan.parts[b].clips.length)}>${L('qP',plan.parts[b].clips.length)}</p><form id="qf">
-   <p class="sect"${K('secMove')}>${L('secMove')}</p><p class="muted"${K('hint10')}>${L('hint10')}</p>${MQ.map(q=>scale(q,10)).join('')}
+  rail(2+b);setStep('qs',b);
+  const n=plan.parts[b].clips.length;
+  app.innerHTML=`<h2${K('qT',b+1)}>${L('qT',b+1)}</h2><p${K('qP',n)}>${L('qP',n)}</p><form id="qf">
+   <p class="muted"${K('hint10')}>${L('hint10')}</p>${MQ.map(scale).join('')}
    <p class="flash no" id="msg"></p><div class="row end">${skipBtn('skq')}<button class="go" type="submit"${K('saveNext')}>${L('saveNext')}</button></div></form>`;
   const qf=document.getElementById('qf');bindDraft(qf);
-  const save=()=>{const fd=new FormData(qf);[...MQ,...FQ].forEach(q=>R[`p${b+1}_${q}`]=fd.get(q)?+fd.get(q):'');b===2?compare(b):partIntro(b+1)};
+  const save=()=>{const fd=new FormData(qf);MQ.forEach(q=>R[`p${b+1}_${q}`]=fd.get(q)?+fd.get(q):'');partIntro(b+1)};
   qf.onsubmit=e=>{e.preventDefault();const fd=new FormData(qf);const msg=document.getElementById('msg');
-    if([...MQ,...FQ].some(q=>!fd.get(q))){msg.dataset.k='need';msg.textContent=L('need');return}
-    save()};
+    if(MQ.some(q=>!fd.get(q))){msg.dataset.k='need';msg.textContent=L('need');return}save()};
   const skq=document.getElementById('skq');if(skq)skq.onclick=()=>{markSkip(`part${b+1}_questions`);save()};
   window.scrollTo(0,0);
 }
-
-
-/* ---------- Comparison: after Part 2 (Part 1 vs Part 2) and after Part 3 (Part 2 vs Part 3) ----------
-   Part 2 is the real footage, so it works as the reference; participants are never told which part is real. */
-const ASP=['speed','fluid','turns','tail','flip','body','resp','other'];
-function compare(b){
-  const x=b, y=b+1;
-  rail(1+b);setStep('cmp',b);
-  const row=(name,opts)=>`<div class="scale s3">${opts.map(([v,k])=>`<label class="sc"><input type="radio" name="${name}" value="${v}">${S(k)}</label>`).join('')}</div>`;
-  app.innerHTML=`<h2${K('cT',x,y)}>${L('cT',x,y)}</h2><p${K('cP',x,y)}>${L('cP',x,y)}</p><form id="cf">
-   <fieldset class="q"><legend${K('c_noticed',x,y)}>${L('c_noticed',x,y)}</legend>${row('noticed',[['0','n0'],['1','n1'],['2','n2']])}</fieldset>
-   <div id="more" hidden>
-    <fieldset class="q"><legend${K('c_amount')}>${L('c_amount')}</legend><div class="scale">${Array.from({length:10},(_,i)=>`<label class="sc"><input type="radio" name="amount" value="${i+1}">${i+1}</label>`).join('')}</div><div class="anch"><span>1 · ${S('lo_amount')}</span><span>${S('hi_amount')} · 10</span></div></fieldset>
-    <fieldset class="q"><legend${K('c_aspects')}>${L('c_aspects')}</legend><div class="checks">${ASP.map(a=>`<label class="ck"><input type="checkbox" name="asp" value="${a}"> ${S('as_'+a)}</label>`).join('')}</div>
-     <input type="text" id="aspOther" data-ph="otherPh" placeholder="${esc(L('otherPh'))}" hidden style="margin-top:8px"></fieldset>
-   </div>
-   <p class="flash no" id="msg"></p><div class="row end">${skipBtn('skc')}<button class="go" type="submit"${K('saveNext')}>${L('saveNext')}</button></div></form>`;
-  const cf=document.getElementById('cf'), more=document.getElementById('more'), other=document.getElementById('aspOther');
-  const isOpen=()=>{const n=new FormData(cf).get('noticed');return n==='1'||n==='2'};
-  cf.onchange=()=>{const m=document.getElementById('msg');m.textContent='';m.removeAttribute('data-k');more.hidden=!isOpen();other.hidden=!cf.querySelector('input[name=asp][value=other]').checked};
-  bindDraft(cf,()=>cf.onchange());
-  const save=()=>{const fd=new FormData(cf);const n=fd.get('noticed');const open=isOpen();
-    R.c23_noticed=n!=null?+n:'';
-    R.c23_amount=open&&fd.get('amount')?+fd.get('amount'):'';
-    R.c23_aspects=open?fd.getAll('asp').join(' '):'';
-    R.c23_aspect_other=open&&fd.getAll('asp').includes('other')?other.value.trim():'';
-    partIntro(b+1)};
-  cf.onsubmit=e=>{e.preventDefault();const fd=new FormData(cf);const msg=document.getElementById('msg');
-    const req=['noticed',...(isOpen()?['amount']:[])];
-    if(req.some(k=>!fd.get(k))){msg.dataset.k='need';msg.textContent=L('need');return}
-    save()};
-  const skc=document.getElementById('skc');if(skc)skc.onclick=()=>{markSkip('compare_2_3');save()};
-  window.scrollTo(0,0);
-}
-
-/* ---------- At the very end: about the person, then an optional comment ---------- */
 const SOPTS=['seen0','seen1','seen2','seen3'];
 function about(){
-  rail(4);setStep('about');
+  rail(5);setStep('about');
   app.innerHTML=`<h2${K('aboutT')}>${L('aboutT')}</h2><p${K('aboutP')}>${L('aboutP')}</p><form id="af" novalidate>
    <label class="f" for="age"${K('age')}>${L('age')}</label><input type="number" id="age" name="age" min="18" max="99" step="1" inputmode="numeric" data-ph="agePh" placeholder="${esc(L('agePh'))}">
    <fieldset class="q" style="margin-top:18px"><legend${K('seen')}>${L('seen')}</legend><div class="scale s4">${SOPTS.map((k,i)=>`<label class="sc"><input type="radio" name="seen" value="${i}">${S(k)}</label>`).join('')}</div></fieldset>
@@ -483,72 +500,82 @@ function about(){
 async function finishAll(){
   if(!R.finished_at){R.finished_at=new Date().toISOString();R.total_sec=Math.round((Date.now()-R._t0)/1000);R.skipped=Array.isArray(R.skipped)?R.skipped.join(' '):R.skipped}
   if(ST){ST.step={s:'send'};ST.draft=null;saveProgress()}
-  rail(5);app.innerHTML=`<h2${K('sending')}>${L('sending')}</h2>`;
+  rail(6);app.innerHTML=`<h2${K('sending')}>${L('sending')}</h2>`;
   const out=await writeParticipant(R);
   if(ST){if(out.ok){ST.done=true;ST.out=null}else ST.out={name:out.name,text:out.text};saveProgress()}
   thanks(out);
 }
-function thanks(out){rail(5);
-  if(out.ok){app.innerHTML=`<h1${K('thanksT')}>${L('thanksT')}</h1><p${K('sentOk')}>${L('sentOk')}</p>`;window.scrollTo(0,0);return}
+function thanks(out){rail(6);
+  const codeLine=R&&R.participant?`<div class="codebox"><div class="code">${esc(R.participant)}</div><p class="muted" style="margin:0"${K('codeAgain',R.participant)}>${esc(L('codeAgain',R.participant))}</p></div>`:'';
+  if(out.ok){app.innerHTML=`<h1${K('thanksT')}>${L('thanksT')}</h1><p${K('sentOk')}>${L('sentOk')}</p>${codeLine}`;window.scrollTo(0,0);return}
   app.innerHTML=`<h1${K('thanksT')}>${L('thanksT')}</h1><p class="flash no" style="text-align:left"${K('sendErr')}>${L('sendErr')}</p>
    <div class="row"><button class="go" id="rt"${K('retry')}>${L('retry')}</button></div>
-   <p class="muted" style="margin-top:16px"${K('backup')}>${L('backup')}</p><div class="row"><button id="bk"${K('dlBackup')}>${L('dlBackup')}</button></div>`;
+   <p class="muted" style="margin-top:16px"${K('backup')}>${L('backup')}</p><div class="row"><button id="bk"${K('dlBackup')}>${L('dlBackup')}</button></div>${codeLine}`;
   document.getElementById('rt').onclick=async e=>{e.target.disabled=true;app.querySelector('.flash').textContent=L('sending');
     try{await sendDataPipe(out.name,out.text);if(ST){ST.done=true;ST.out=null;saveProgress()}thanks({ok:true})}catch(err){thanks(out)}};
   document.getElementById('bk').onclick=()=>download(out.name,out.text);
   window.scrollTo(0,0)}
 
-/* ---------- Researcher panel ---------- */
+/* ---------------------------------- researcher panel ---------------------------------- */
+function measure(p){return new Promise(res=>{const v=document.createElement('video');let done=false;const end=m=>{if(done)return;done=true;v.removeAttribute('src');v.load();res(m)};
+  v.preload='metadata';v.muted=true;v.onloadedmetadata=()=>end({d:v.duration,w:v.videoWidth,h:v.videoHeight});v.onerror=()=>end(null);setTimeout(()=>end(null),20000);v.src=p;})}
+async function measureAll(){const all=[...SETS.A,...SETS.B,...SETS.R];cfg.meta={};let i=0;
+  const worker=async()=>{while(i<all.length){const c=all[i++];cfg.meta[c]=await measure(path(c))}};
+  await Promise.all([worker(),worker(),worker(),worker()])}
 function metaLine(c){const m=(cfg.meta||{})[c];if(!m)return '';const d=m.d,okD=d>=14.5&&d<=15.6,okS=m.w===1280&&m.h===720;
-  const txt=`${d.toFixed(1)} s · ${m.w}×${m.h}`;
-  return `<div style="font-size:12px" class="st ${okD&&okS?'ok':'warn'}">${esc(txt)}${okD?'':` · <span${K(d>15.6?'aLong':'aShort')}>${esc(L(d>15.6?'aLong':'aShort'))}</span>`}${okS?'':` · <span${K('aSize')}>${esc(L('aSize'))}</span>`}</div>`}
-async function admin(){
+  return `<div style="font-size:12px" class="st ${okD&&okS?'ok':'warn'}">${esc(`${d.toFixed(1)} s · ${m.w}×${m.h}`)}${okD?'':` · ${S(d>15.6?'aLong':'aShort')}`}${okS?'':` · ${S('aSize')}`}</div>`}
+function admin(){
   rail(0);
   const card=c=>`<div class="clip">${cfg.meta&&cfg.meta[c]?`<video src="${esc(path(c))}" muted controls playsinline preload="metadata"></video>`:cfg.meta?`<span class="st warn"${K('aMissing')}>${L('aMissing')}</span>`:''}<code style="font-size:12px;display:block;margin-top:4px;overflow-wrap:anywhere">${esc(c)}</code>${metaLine(c)}</div>`;
   const base=location.origin+location.pathname;
+  const miss=['investigador','institucion','correo','aniosConservacion','compensacion'].filter(k=>!INFO[k]);
+  const warn=['A','B','R'].filter(s=>SETS[s].length<PER).map(s=>`<p class="st warn">${esc(L('oWarn',s,SETS[s].length,PER))}</p>`).join('');
   app.innerHTML=`<div class="admin"><h1${K('oT')}>${L('oT')}</h1><p class="muted"${K('oIntro')}>${L('oIntro')}</p>
-  <h3${K('oDP')}>${L('oDP')}</h3><p class="st ${DP_READY?'ok':'warn'}"${DP_READY?K('oDPok',DP_ID):K('oDPno')}>${esc(DP_READY?L('oDPok',DP_ID):L('oDPno'))}</p>
+  <h3${K('oDP')}>${L('oDP')}</h3><p class="st ${DP_READY?'ok':'warn'}">${esc(DP_READY?L('oDPok',DP_ID):L('oDPno'))}</p>
   <div class="row"><button class="go" id="tst"${DP_READY?'':' disabled'}${K('oTest')}>${L('oTest')}</button><span class="muted" id="tm"></span></div>
-  <h3${K('aClips')}>${L('aClips')}</h3><p class="muted"${K('oPool',POOL.ia.length,POOL.real.length,PER)}>${L('oPool',POOL.ia.length,POOL.real.length,PER)}</p>
-  ${POOL.ia.length<2*PER?`<p class="st warn"${K('oPoolWarn')}>${L('oPoolWarn')}</p>`:''}${POOL.real.length<PER?`<p class="st warn"${K('oRealWarn',PER)}>${L('oRealWarn',PER)}</p>`:''}
-  <div class="row"><button id="chk"${K('oCheck')}>${L('oCheck')}</button></div>
-  <p class="muted" style="margin:12px 0 6px"${K('oIA')}>${L('oIA')}</p><div class="clips">${POOL.ia.map(card).join('')}</div>
-  <p class="muted" style="margin:14px 0 6px"${K('oReal')}>${L('oReal')}</p><div class="clips">${POOL.real.map(card).join('')}</div>
-  <h3${K('oLinks')}>${L('oLinks')}</h3>
-  <p class="muted"><span${K('oLinkTest')}>${L('oLinkTest')}</span> <code style="overflow-wrap:anywhere">${esc(base)}?skip=1</code><br><span${K('oLinkEn')}>${L('oLinkEn')}</span> <code style="overflow-wrap:anywhere">${esc(base)}?lang=en</code></p>
-  <h3${K('oReset')}>${L('oReset')}</h3><p class="muted"${K('oResetHint')}>${L('oResetHint')}</p>
-  <div class="row"><button id="rst"${K('oReset')}>${L('oReset')}</button><span class="muted" id="rm"></span></div>
+  <h3${K('oOrder')}>${L('oOrder')}</h3><p class="muted"${K('oOrderP')}>${L('oOrderP')}</p>
+  <div class="row"><button id="cnd"${DP_READY?'':' disabled'}${K('oCond')}>${L('oCond')}</button><span class="muted" id="cm2"></span></div>
+  <h3${K('oInfo')}>${L('oInfo')}</h3>${miss.length?`<p class="st warn">${esc(L('oInfoMissing')+miss.join(', '))}</p>`:`<p class="st ok">${esc([INFO.investigador,INFO.correo].join(' · '))}</p>`}
+  <h3${K('oLinksT')}>${L('oLinksT')}</h3><p class="muted" style="line-height:1.9">
+   ${S('oL1')} <code>${esc(base)}</code><br>${S('oL2')} <code>${esc(base)}?orden=AB</code><br>${S('oL3')} <code>${esc(base)}?orden=BA</code><br>
+   ${S('oL4')} <code>${esc(base)}?skip=1</code><br>${S('oL5')} <code>${esc(base)}?lang=${lang==='es'?'en':'es'}</code></p>
+  ${warn}<div class="row"><button id="chk"${K('oCheck')}>${L('oCheck')}</button></div>
+  ${[['A','oSetA'],['B','oSetB'],['R','oSetR']].map(([s,k])=>`<p class="muted" style="margin:14px 0 6px"${K(k)}>${L(k)}</p><div class="clips">${SETS[s].map(card).join('')}</div>`).join('')}
+  <h3${K('oReset')}>${L('oReset')}</h3><div class="row"><button id="rst"${K('oReset')}>${L('oReset')}</button><span class="muted" id="rm"></span></div>
   <div class="row end"><button class="go" id="back"${K('aBack')}>${L('aBack')}</button></div></div>`;
-  document.getElementById('rst').onclick=()=>{clearProgress();R=null;const rm=document.getElementById('rm');rm.dataset.k='oResetOk';rm.textContent=L('oResetOk')};
   const tm=document.getElementById('tm');
-  document.getElementById('tst').onclick=async e=>{e.target.disabled=true;tm.dataset.k='oTesting';tm.textContent=L('oTesting');
-    try{await sendDataPipe(`prueba_${stamp(new Date())}.csv`,'prueba,ok\n1,1\n');tm.dataset.k='oTestOk';tm.textContent=L('oTestOk')}
-    catch(err){tm.removeAttribute('data-k');tm.textContent=L('oTestErr',err.message)}e.target.disabled=false};
-  document.getElementById('chk').onclick=async e=>{e.target.disabled=true;e.target.textContent=L('oChecking');await probeVideos();admin()};
+  document.getElementById('tst').onclick=async e=>{e.target.disabled=true;tm.textContent=L('oTesting');
+    try{await sendDataPipe(`prueba_${stamp(new Date())}.csv`,'prueba,ok\n1,1\n');tm.textContent=L('oTestOk')}catch(err){tm.textContent=L('oTestErr',err.message)}e.target.disabled=false};
+  document.getElementById('cnd').onclick=async e=>{const m=document.getElementById('cm2');e.target.disabled=true;m.textContent=L('oTesting');
+    try{const c=await dataPipeCondition();m.textContent=L('oCondOk',c)}catch(err){m.textContent=L('oCondErr',err.message)}e.target.disabled=false};
+  document.getElementById('chk').onclick=async e=>{e.target.disabled=true;e.target.textContent=L('oChecking');await measureAll();admin();relabel()};
+  document.getElementById('rst').onclick=()=>{clearProgress();R=null;const rm=document.getElementById('rm');rm.dataset.k='oResetOk';rm.textContent=L('oResetOk')};
   document.getElementById('back').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);route()};
 }
 
+/* ---------------------------------- start-up ---------------------------------- */
 function resume(p){
   ST=p;R=p.R;plan=p.plan;
-  if(p.done){rail(5);app.innerHTML=`<h1${K('doneT')}>${L('doneT')}</h1><p${K('doneP')}>${L('doneP')}</p>`;return}
+  if(p.done){rail(6);app.innerHTML=`<h1${K('doneT')}>${L('doneT')}</h1><p${K('doneP')}>${L('doneP')}</p>`;return}
   R.resumed=(+R.resumed||0)+1;saveProgress();
   const st=p.step||{};
   if(st.s==='send'){if(p.out)return thanks({ok:false,...p.out});return finishAll()}
   if(st.s==='clip')clip(st.b,st.k);
   else if(st.s==='qs')partQs(st.b);
-  else if(st.s==='cmp')compare(st.b);
   else if(st.s==='about')about();
-  else partIntro(st.b||0);
+  else if(st.s==='intro')partIntro(st.b||0);
+  else note();
   resumeBanner();
 }
 function route(){
   if(location.hash==='#investigador'){admin();relabel();return}
   if(!R){const p=loadProgress();if(p)resume(p);else welcome()}
   relabel()}
-document.getElementById('langBtn').onclick=()=>{lang=lang==='es'?'en':'es';store.set('manati_lang',lang);relabel()};
+document.getElementById('langBtn').onclick=()=>{lang=lang==='es'?'en':'es';store.set('manati_lang',lang);if(R){R.lang=lang;saveProgress()}relabel()};
 window.addEventListener('hashchange',route);
 {const q=new URLSearchParams(location.search);
- lang=q.get('lang')==='en'?'en':q.get('lang')==='es'?'es':(store.get('manati_lang','es')==='en'?'en':'es');
+ const def=(C.idiomaInicial==='en'?'en':'es');
+ lang=q.get('lang')==='en'?'en':q.get('lang')==='es'?'es':(store.get('manati_lang',def)==='en'?'en':'es');
  cfg.showSkip=q.get('skip')==='1'||C.mostrarSaltar===true;
  if(q.get('nuevo')==='1'){clearProgress();q.delete('nuevo');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}
 route();
