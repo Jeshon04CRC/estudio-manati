@@ -24,7 +24,7 @@ window.ESTUDIO = {
 
   /* 5) Banco de videos REALES (Parte 2). Cada participante recibe al azar 5. */
   videosReales: [
-    "real_1.mp4", "real_2.mp4", "real_3.mp4", "real_04.mp4", "real_05.mp4"
+    "real_01.mp4", "real_02.mp4", "real_03.mp4", "real_04.mp4", "real_05.mp4"
   ],
 
   /* 6) Botón «Saltar»: déjelo en false para participantes reales.
