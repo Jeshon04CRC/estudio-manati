@@ -19,7 +19,7 @@ window.ESTUDIO = {
         Escriba el nombre exacto de cada archivo, con .mp4, entre comillas y separado por comas. */
   videosGenerados: [
     "ia_a1.mp4", "ia_a2.mp4", "ia_a3.mp4", "ia_a4.mp4", "ia_a5.mp4",
-    "ia_b1.mp4", "ia_b2.mp4", "ia_b3.mp4", "ia_b5.mp4"
+    "ia_b1.mp4", "ia_b2.mp4", "ia_b3.mp4", "ia_b4.mp4", "ia_b5.mp4"
   ],
 
   /* 5) Banco de videos REALES (Parte 2). Cada participante recibe al azar 5. */
