@@ -111,7 +111,7 @@ const PER=Math.max(1,+C.videosPorParte||5);
 const DP_ID=String(C.datapipeId||'').trim();
 const DP_READY=DP_ID&&!/PEGUE|PASTE|XXXX/i.test(DP_ID);
 const NB=3;
-const MQ=['natural','fluid','pace','coord','like'];          /* 1–10, about the movements of the part's 5 videos */
+const MQ=['natural','fluid','coord','like'];          /* 1–10, about the movements of the part's 5 videos */
 const FQ=[];   /* feeling questions removed */
 
 const T = {
@@ -156,6 +156,8 @@ es:{brand:'Estudio de movimiento',other:'English',admin:'Panel del investigador'
  oPoolWarn:'Hay menos de dos partes de videos generados distintos: algunos se repetirán en la Parte 3.',oRealWarn:n=>`Hay menos de ${n} videos reales: la Parte 2 tendrá menos videos.`,
  oIA:'Videos generados (Partes 1 y 3)',oReal:'Videos reales (Parte 2)',oCheck:'Revisar videos',oChecking:'Revisando videos…',
  oLinks:'Enlaces útiles',oLinkTest:'Probar el estudio con el botón «Saltar»:',oLinkEn:'Versión en inglés:',
+ resumed:'Continuamos donde lo dejó.',doneT:'Ya completó este estudio',doneP:'Sus respuestas ya fueron enviadas desde este navegador. ¡Gracias!',
+ oReset:'Borrar el progreso guardado en este navegador',oResetOk:'Progreso borrado. La próxima persona empezará desde el inicio.',oResetHint:'Úselo si varias personas responden en la misma computadora. También puede abrir el enlace con ?nuevo=1.',
  saveNext:'Guardar y continuar',need:'Responda todas las preguntas para continuar.',
  aboutT:'Para terminar: sobre usted',aboutP:'Dos preguntas breves. No hay respuestas correctas ni incorrectas.',
  age:'Edad (en años)',agePh:'Ej.: 24',ageErr:'Escriba su edad en números (18 a 99).',
@@ -229,6 +231,8 @@ en:{brand:'Motion study',other:'Español',admin:'Researcher panel',loading:'Load
  oPoolWarn:'There are fewer than two parts of distinct generated videos: some will repeat in Part 3.',oRealWarn:n=>`There are fewer than ${n} real videos: Part 2 will have fewer videos.`,
  oIA:'Generated videos (Parts 1 and 3)',oReal:'Real videos (Part 2)',oCheck:'Check videos',oChecking:'Checking videos…',
  oLinks:'Useful links',oLinkTest:'Try the study with the “Skip” button:',oLinkEn:'English version:',
+ resumed:'Picking up where you left off.',doneT:'You have already completed this study',doneP:'Your answers were already sent from this browser. Thank you!',
+ oReset:'Clear the saved progress in this browser',oResetOk:'Progress cleared. The next person will start from the beginning.',oResetHint:'Use it when several people answer on the same computer. You can also open the link with ?nuevo=1.',
  saveNext:'Save and continue',need:'Please answer every question to continue.',
  aboutT:'To finish: about you',aboutP:'Two brief questions. There are no right or wrong answers.',
  age:'Age (in years)',agePh:'e.g. 24',ageErr:'Type your age as a number (18 to 99).',
@@ -263,7 +267,7 @@ en:{brand:'Motion study',other:'Español',admin:'Researcher panel',loading:'Load
  lbl_natural:'natural',lbl_fluid:'fluid',lbl_pace:'pace',lbl_coord:'coordination',lbl_like:'liking',lbl_valence:'pleasant',lbl_arousal:'arousal',lbl_comfort:'comfort'}
 };
 const BCOLS=b=>[`p${b}_source`,`p${b}_clips`,`p${b}_watched`,...MQ.map(q=>`p${b}_${q}`),...FQ.map(q=>`p${b}_${q}`)];
-const COLS=['participant','started_at','finished_at','lang','screen','mobile',...BCOLS(1),...BCOLS(2),...BCOLS(3),'c23_noticed','c23_amount','c23_aspects','c23_aspect_other','age','seen_manatees','final_comment','skipped','total_sec'];
+const COLS=['participant','started_at','finished_at','lang','screen','mobile',...BCOLS(1),...BCOLS(2),...BCOLS(3),'c23_noticed','c23_amount','c23_aspects','c23_aspect_other','age','seen_manatees','final_comment','skipped','resumed','total_sec'];
 
 const app=document.getElementById('app');
 let lang='es', cfg={showSkip:false, have:{}};
@@ -283,6 +287,29 @@ function newCode(){return 'P-'+Date.now().toString(36).slice(-4).toUpperCase()+M
 const skipBtn=(id,key='skip')=>cfg.showSkip?`<button type="button" class="skip" id="${id}"${K(key)}>${L(key)}</button>`:'';
 const markSkip=what=>{if(R)R.skipped.push(what)};
 const path=c=>VID+c;
+
+/* ---------- Saved progress: a reload or an accidental exit resumes at the same screen ----------
+   Kept in this browser only (localStorage). Expires after 24 h. ?nuevo=1 clears it. */
+const PKEY='manati_online_progreso_v1', PMAX=24*3600*1000;
+let ST=null;          /* {R, plan, step:{s,b,k}, draft:{key,data}, done, out, t} */
+const stepKey=st=>JSON.stringify(st||{});
+function saveProgress(){if(!ST)return;ST.t=Date.now();store.set(PKEY,ST)}
+function setStep(s,b,k){if(!ST)return;const st={s,b,k};if(stepKey(st)!==stepKey(ST.step)){ST.step=st;ST.draft=null}saveProgress()}
+function loadProgress(){const p=store.get(PKEY,null);if(!p||!p.t||Date.now()-p.t>PMAX||!p.R){try{localStorage.removeItem(PKEY)}catch(e){}return null}return p}
+function clearProgress(){ST=null;try{localStorage.removeItem(PKEY)}catch(e){}}
+/* keep what was typed or ticked on a form screen, and put it back after a reload */
+function bindDraft(form,after){
+  const key=stepKey(ST&&ST.step);
+  const d=ST&&ST.draft&&ST.draft.key===key?ST.draft.data:null;
+  if(d){[...form.elements].forEach(el=>{const n=el.name||el.id;if(!n||!(n in d))return;const v=d[n];
+    if(el.type==='radio')el.checked=String(v)===el.value;else if(el.type==='checkbox')el.checked=Array.isArray(v)&&v.includes(el.value);else if('value' in el)el.value=v});
+    if(after)after()}
+  const grab=()=>{if(!ST)return;const data={};[...form.elements].forEach(el=>{const n=el.name||el.id;if(!n||el.type==='submit'||el.type==='button')return;
+    if(el.type==='radio'){if(el.checked)data[n]=el.value}else if(el.type==='checkbox'){(data[n]=data[n]||[]);if(el.checked)data[n].push(el.value)}else data[n]=el.value});
+    ST.draft={key,data};saveProgress()};
+  form.addEventListener('input',grab);form.addEventListener('change',grab);
+}
+function resumeBanner(){const n=document.createElement('p');n.className='muted';n.style.cssText='margin:0 0 10px;font-weight:600';n.dataset.k='resumed';n.textContent=L('resumed');app.prepend(n)}
 
 /* ---------- Which clip files exist next to this page ---------- */
 function exists(p){return new Promise(res=>{const v=document.createElement('video');let done=false;const end=ok=>{if(done)return;done=true;v.removeAttribute('src');v.load();res(ok)};
@@ -316,7 +343,9 @@ const csvRow=r=>COLS.map(c=>csvCell(r[c])).join(',');
 function stamp(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`}
 function download(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['﻿'+text],{type:'text/csv;charset=utf-8'}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000)}
 async function writeParticipant(r){
-  const name=`${r.participant.replace(/[^\w-]/g,'_')}_${stamp(new Date())}_${Math.random().toString(36).slice(2,6)}.csv`;
+  if(!r._file)r._file=`${r.participant.replace(/[^\w-]/g,'_')}_${stamp(new Date())}_${Math.random().toString(36).slice(2,6)}.csv`;
+  if(ST)saveProgress();
+  const name=r._file;
   const text=COLS.join(',')+'\n'+csvRow(r)+'\n';
   for(let i=0;i<3;i++){try{await sendDataPipe(name,text);return {ok:true,name,text}}catch(e){console.warn('DataPipe',e);if(e.fatal||!DP_READY)break;await new Promise(z=>setTimeout(z,1500*(i+1)))}}
   return {ok:false,name,text};
@@ -336,6 +365,7 @@ function welcome(){
     plan=makePlan();
     R={participant:urlCode()||newCode(),started_at:new Date().toISOString(),lang,screen:`${screen.width}x${screen.height}`,mobile:/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),skipped:[],_t0:Date.now()};
     plan.parts.forEach((p,i)=>{R[`p${i+1}_source`]=p.source;R[`p${i+1}_clips`]=p.clips.join(' ');R[`p${i+1}_watched`]=0});
+    R.resumed=0;ST={R,plan,step:null,draft:null};
     partIntro(0);
   };
 }
@@ -352,7 +382,7 @@ function playInto(v,ov){
 function partIntro(b){
   if(b>=NB)return about();
   if(!plan.parts[b].clips.length)return partQs(b);
-  rail(1+b);
+  rail(1+b);setStep('intro',b);
   app.innerHTML=`<h2${K('bT',b+1,NB)}>${L('bT',b+1,NB)}</h2><p${K(b===2?'bIntro3':b?'bIntroN':'bIntro1',plan.parts[b].clips.length)}>${L(b===2?'bIntro3':b?'bIntroN':'bIntro1',plan.parts[b].clips.length)}</p>
    <div class="row end">${skipBtn('skb')}<button class="go" id="bg"${K('beginB')}>${L('beginB')}</button></div>`;
   const bg=document.getElementById('bg');bg.onclick=()=>clip(b,0);bg.focus();
@@ -362,7 +392,7 @@ function partIntro(b){
 function clip(b,k){
   const list=plan.parts[b].clips, n=list.length;
   if(k>=n)return partQs(b);
-  rail(1+b);
+  rail(1+b);setStep('clip',b,k);
   const c=list[k], last=k===n-1;
   app.innerHTML=`<h2${K('clipN',b+1,k+1,n)}>${L('clipN',b+1,k+1,n)}</h2>${stage()}
   <div class="row end"><span id="skw">${skipBtn('sk')}</span><button class="go" id="nx" disabled${K(last?'toQs':'next')}>${L(last?'toQs':'next')}</button></div>`;
@@ -379,11 +409,11 @@ function clip(b,k){
 const scale=(q,n)=>`<fieldset class="q"><legend${K('q_'+q)}>${L('q_'+q)}</legend><div class="scale${n===9?' s9':''}">${
   Array.from({length:n},(_,i)=>`<label class="sc"><input type="radio" name="${q}" value="${i+1}">${i+1}</label>`).join('')}</div><div class="anch"><span>1 · ${S('lo_'+q)}</span><span>${S('hi_'+q)} · ${n}</span></div></fieldset>`;
 function partQs(b){
-  rail(1+b);
+  rail(1+b);setStep('qs',b);
   app.innerHTML=`<h2${K('qT',b+1)}>${L('qT',b+1)}</h2><p${K('qP',plan.parts[b].clips.length)}>${L('qP',plan.parts[b].clips.length)}</p><form id="qf">
    <p class="sect"${K('secMove')}>${L('secMove')}</p><p class="muted"${K('hint10')}>${L('hint10')}</p>${MQ.map(q=>scale(q,10)).join('')}
    <p class="flash no" id="msg"></p><div class="row end">${skipBtn('skq')}<button class="go" type="submit"${K('saveNext')}>${L('saveNext')}</button></div></form>`;
-  const qf=document.getElementById('qf');
+  const qf=document.getElementById('qf');bindDraft(qf);
   const save=()=>{const fd=new FormData(qf);[...MQ,...FQ].forEach(q=>R[`p${b+1}_${q}`]=fd.get(q)?+fd.get(q):'');b===2?compare(b):partIntro(b+1)};
   qf.onsubmit=e=>{e.preventDefault();const fd=new FormData(qf);const msg=document.getElementById('msg');
     if([...MQ,...FQ].some(q=>!fd.get(q))){msg.dataset.k='need';msg.textContent=L('need');return}
@@ -398,7 +428,7 @@ function partQs(b){
 const ASP=['speed','fluid','turns','tail','flip','body','resp','other'];
 function compare(b){
   const x=b, y=b+1;
-  rail(1+b);
+  rail(1+b);setStep('cmp',b);
   const row=(name,opts)=>`<div class="scale s3">${opts.map(([v,k])=>`<label class="sc"><input type="radio" name="${name}" value="${v}">${S(k)}</label>`).join('')}</div>`;
   app.innerHTML=`<h2${K('cT',x,y)}>${L('cT',x,y)}</h2><p${K('cP',x,y)}>${L('cP',x,y)}</p><form id="cf">
    <fieldset class="q"><legend${K('c_noticed',x,y)}>${L('c_noticed',x,y)}</legend>${row('noticed',[['0','n0'],['1','n1'],['2','n2']])}</fieldset>
@@ -411,6 +441,7 @@ function compare(b){
   const cf=document.getElementById('cf'), more=document.getElementById('more'), other=document.getElementById('aspOther');
   const isOpen=()=>{const n=new FormData(cf).get('noticed');return n==='1'||n==='2'};
   cf.onchange=()=>{const m=document.getElementById('msg');m.textContent='';m.removeAttribute('data-k');more.hidden=!isOpen();other.hidden=!cf.querySelector('input[name=asp][value=other]').checked};
+  bindDraft(cf,()=>cf.onchange());
   const save=()=>{const fd=new FormData(cf);const n=fd.get('noticed');const open=isOpen();
     R.c23_noticed=n!=null?+n:'';
     R.c23_amount=open&&fd.get('amount')?+fd.get('amount'):'';
@@ -428,13 +459,13 @@ function compare(b){
 /* ---------- At the very end: about the person, then an optional comment ---------- */
 const SOPTS=['seen0','seen1','seen2','seen3'];
 function about(){
-  rail(4);
+  rail(4);setStep('about');
   app.innerHTML=`<h2${K('aboutT')}>${L('aboutT')}</h2><p${K('aboutP')}>${L('aboutP')}</p><form id="af" novalidate>
    <label class="f" for="age"${K('age')}>${L('age')}</label><input type="number" id="age" name="age" min="18" max="99" step="1" inputmode="numeric" data-ph="agePh" placeholder="${esc(L('agePh'))}">
    <fieldset class="q" style="margin-top:18px"><legend${K('seen')}>${L('seen')}</legend><div class="scale s4">${SOPTS.map((k,i)=>`<label class="sc"><input type="radio" name="seen" value="${i}">${S(k)}</label>`).join('')}</div></fieldset>
    <label class="f" for="cm" style="margin-top:22px"${K('endQ')}>${L('endQ')}</label><textarea id="cm"></textarea>
    <p class="flash no" id="msg"></p><div class="row end">${skipBtn('ska')}<button class="go" type="submit" id="send"${K('send')}>${L('send')}</button></div></form>`;
-  const af=document.getElementById('af'), msg=document.getElementById('msg');
+  const af=document.getElementById('af'), msg=document.getElementById('msg');bindDraft(af);
   const collect=()=>{const fd=new FormData(af);const age=fd.get('age');
     R.age=/^\d+$/.test(age||'')?+age:'';
     R.seen_manatees=fd.get('seen')!=null?['never','video','in_person','both'][+fd.get('seen')]:'';
@@ -448,9 +479,12 @@ function about(){
   window.scrollTo(0,0);
 }
 async function finishAll(){
-  R.finished_at=new Date().toISOString();R.total_sec=Math.round((Date.now()-R._t0)/1000);delete R._t0;R.skipped=R.skipped.join(' ');
+  if(!R.finished_at){R.finished_at=new Date().toISOString();R.total_sec=Math.round((Date.now()-R._t0)/1000);R.skipped=Array.isArray(R.skipped)?R.skipped.join(' '):R.skipped}
+  if(ST){ST.step={s:'send'};ST.draft=null;saveProgress()}
   rail(5);app.innerHTML=`<h2${K('sending')}>${L('sending')}</h2>`;
-  const out=await writeParticipant(R);thanks(out);
+  const out=await writeParticipant(R);
+  if(ST){if(out.ok){ST.done=true;ST.out=null}else ST.out={name:out.name,text:out.text};saveProgress()}
+  thanks(out);
 }
 function thanks(out){rail(5);
   if(out.ok){app.innerHTML=`<h1${K('thanksT')}>${L('thanksT')}</h1><p${K('sentOk')}>${L('sentOk')}</p>`;window.scrollTo(0,0);return}
@@ -458,7 +492,7 @@ function thanks(out){rail(5);
    <div class="row"><button class="go" id="rt"${K('retry')}>${L('retry')}</button></div>
    <p class="muted" style="margin-top:16px"${K('backup')}>${L('backup')}</p><div class="row"><button id="bk"${K('dlBackup')}>${L('dlBackup')}</button></div>`;
   document.getElementById('rt').onclick=async e=>{e.target.disabled=true;app.querySelector('.flash').textContent=L('sending');
-    try{await sendDataPipe(out.name,out.text);thanks({ok:true})}catch(err){thanks(out)}};
+    try{await sendDataPipe(out.name,out.text);if(ST){ST.done=true;ST.out=null;saveProgress()}thanks({ok:true})}catch(err){thanks(out)}};
   document.getElementById('bk').onclick=()=>download(out.name,out.text);
   window.scrollTo(0,0)}
 
@@ -480,21 +514,41 @@ async function admin(){
   <p class="muted" style="margin:14px 0 6px"${K('oReal')}>${L('oReal')}</p><div class="clips">${POOL.real.map(card).join('')}</div>
   <h3${K('oLinks')}>${L('oLinks')}</h3>
   <p class="muted"><span${K('oLinkTest')}>${L('oLinkTest')}</span> <code style="overflow-wrap:anywhere">${esc(base)}?skip=1</code><br><span${K('oLinkEn')}>${L('oLinkEn')}</span> <code style="overflow-wrap:anywhere">${esc(base)}?lang=en</code></p>
+  <h3${K('oReset')}>${L('oReset')}</h3><p class="muted"${K('oResetHint')}>${L('oResetHint')}</p>
+  <div class="row"><button id="rst"${K('oReset')}>${L('oReset')}</button><span class="muted" id="rm"></span></div>
   <div class="row end"><button class="go" id="back"${K('aBack')}>${L('aBack')}</button></div></div>`;
+  document.getElementById('rst').onclick=()=>{clearProgress();R=null;const rm=document.getElementById('rm');rm.dataset.k='oResetOk';rm.textContent=L('oResetOk')};
   const tm=document.getElementById('tm');
   document.getElementById('tst').onclick=async e=>{e.target.disabled=true;tm.dataset.k='oTesting';tm.textContent=L('oTesting');
     try{await sendDataPipe(`prueba_${stamp(new Date())}.csv`,'prueba,ok\n1,1\n');tm.dataset.k='oTestOk';tm.textContent=L('oTestOk')}
     catch(err){tm.removeAttribute('data-k');tm.textContent=L('oTestErr',err.message)}e.target.disabled=false};
   document.getElementById('chk').onclick=async e=>{e.target.disabled=true;e.target.textContent=L('oChecking');await probeVideos();admin()};
-  document.getElementById('back').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);welcome();relabel()};
+  document.getElementById('back').onclick=()=>{history.replaceState(null,'',location.pathname+location.search);route()};
 }
 
-function route(){if(location.hash==='#investigador')admin();else if(!R)welcome();relabel()}
+function resume(p){
+  ST=p;R=p.R;plan=p.plan;
+  if(p.done){rail(5);app.innerHTML=`<h1${K('doneT')}>${L('doneT')}</h1><p${K('doneP')}>${L('doneP')}</p>`;return}
+  R.resumed=(+R.resumed||0)+1;saveProgress();
+  const st=p.step||{};
+  if(st.s==='send'){if(p.out)return thanks({ok:false,...p.out});return finishAll()}
+  if(st.s==='clip')clip(st.b,st.k);
+  else if(st.s==='qs')partQs(st.b);
+  else if(st.s==='cmp')compare(st.b);
+  else if(st.s==='about')about();
+  else partIntro(st.b||0);
+  resumeBanner();
+}
+function route(){
+  if(location.hash==='#investigador'){admin();relabel();return}
+  if(!R){const p=loadProgress();if(p)resume(p);else welcome()}
+  relabel()}
 document.getElementById('langBtn').onclick=()=>{lang=lang==='es'?'en':'es';store.set('manati_lang',lang);relabel()};
 window.addEventListener('hashchange',route);
 {const q=new URLSearchParams(location.search);
  lang=q.get('lang')==='en'?'en':q.get('lang')==='es'?'es':(store.get('manati_lang','es')==='en'?'en':'es');
- cfg.showSkip=q.get('skip')==='1'||C.mostrarSaltar===true;}
+ cfg.showSkip=q.get('skip')==='1'||C.mostrarSaltar===true;
+ if(q.get('nuevo')==='1'){clearProgress();q.delete('nuevo');history.replaceState(null,'',location.pathname+(q.toString()?'?'+q:'')+location.hash)}}
 route();
 }
 </script>

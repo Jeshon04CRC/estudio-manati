@@ -66,13 +66,12 @@ flowchart LR
 
 ### Instrumento
 
-**Después de cada parte** se hacen 5 preguntas, en escala de 1 a 10:
+**Después de cada parte** se hacen 4 preguntas, en escala de 1 a 10:
 
 | Columna | Pregunta |
 |---|---|
 | `natural` | En general, ¿qué tan natural le pareció la forma en que se movía el manatí? |
 | `fluid` | ¿Qué tan fluidos (suaves y continuos) fueron sus movimientos? |
-| `pace` | ¿Qué tan creíble le pareció el ritmo de su nado? |
 | `coord` | ¿Qué tan coordinados le parecieron los movimientos del cuerpo, la cola y las aletas? |
 | `like` | ¿Cuánto le gustó cómo se movía el manatí? |
 
@@ -127,7 +126,7 @@ Al terminar, cada participante genera **un archivo CSV con una fila**. El archiv
 | `pN_source` | `ia` o `real` para cada parte (N = 1, 2, 3) |
 | `pN_clips` | Videos que vio en esa parte, en orden |
 | `pN_watched` | Cuántos videos vio completos |
-| `pN_natural`, `pN_fluid`, `pN_pace`, `pN_coord`, `pN_like` | Calificaciones de 1 a 10 |
+| `pN_natural`, `pN_fluid`, `pN_coord`, `pN_like` | Calificaciones de 1 a 10 |
 | `c23_noticed` | 0 = no notó diferencia, 1 = no está seguro, 2 = sí |
 | `c23_amount` | Qué tan diferentes le parecieron (1 a 10) |
 | `c23_aspects`, `c23_aspect_other` | En qué notó la diferencia |
@@ -135,6 +134,7 @@ Al terminar, cada participante genera **un archivo CSV con una fila**. El archiv
 | `seen_manatees` | `never` / `video` / `in_person` / `both` |
 | `final_comment` | Comentario libre |
 | `skipped` | Pantallas saltadas (solo en modo de prueba) |
+| `resumed` | Veces que el participante retomó el estudio después de recargar o cerrar la página |
 
 ### Comparaciones previstas
 
@@ -164,7 +164,7 @@ flowchart LR
 | **DataPipe** ([pipe.jspsych.org](https://pipe.jspsych.org)) | Guardar las respuestas sin servidor propio | Al final, la página hace un `POST` a `https://pipe.jspsych.org/api/data/` con `experimentID`, `filename` y el CSV como texto. Si falla, reintenta; si sigue fallando, ofrece descargar las respuestas. |
 | **Google Drive** | Almacenamiento final de los datos | DataPipe escribe cada CSV en la carpeta de Drive vinculada al experimento. |
 | **Google Fonts** (Sora, Figtree) | Tipografía | Se cargan desde Google. Si no cargan, la página usa la fuente del sistema. |
-| **localStorage** | Recordar el idioma elegido | Solo guarda la preferencia de idioma, no las respuestas. |
+| **localStorage** | Recordar el idioma y el avance del participante | Guarda en el navegador del participante en qué pantalla va y lo que lleva respondido, para retomar si recarga o cierra la página (ver [Progreso guardado](#progreso-guardado)). |
 | **Python + rembg + OpenCV + NumPy + Pillow** | Preparar los estímulos (fuera de este repositorio) | Filtro visual común (ver [Estímulos](#estímulos)). |
 | **ffmpeg** | Cortar los clips de 15 s y codificarlos en H.264 | Preparación de los estímulos, fuera de línea. |
 
@@ -174,7 +174,21 @@ flowchart LR
 - **Sorteo:** para cada participante se baraja el banco de generados. Los primeros 5 van a la Parte 1 y los 5 siguientes a la Parte 3. Del banco de reales salen 5 para la Parte 2. Si el banco de generados tiene menos del doble de videos por parte, la Parte 3 completa con repeticiones de la Parte 1.
 - **Idioma:** todos los textos están en un diccionario español/inglés. El botón de idioma cambia los textos en la pantalla sin perder las respuestas.
 - **Validación:** no se puede avanzar sin responder las preguntas obligatorias. La edad debe ser un número entre 18 y 99.
-- **Envío:** el nombre del archivo combina el código, la fecha y un sufijo aleatorio, para que dos participantes nunca choquen (DataPipe rechaza nombres repetidos).
+- **Envío:** el nombre del archivo combina el código, la fecha y un sufijo aleatorio, para que dos participantes nunca choquen (DataPipe rechaza nombres repetidos). Si el envío se reintenta, se usa el mismo nombre, así que una respuesta nunca queda guardada dos veces.
+
+### Progreso guardado
+
+Si el participante recarga la página, la cierra por error o se le va la conexión, vuelve al mismo punto al abrir de nuevo el enlace en el mismo navegador.
+
+- Se guarda la pantalla en la que iba: introducción de una parte, el video exacto, las preguntas, la comparación o el cierre.
+- También se guarda lo que llevaba marcado o escrito en esa pantalla: calificaciones, casillas, edad y comentarios.
+- Se conservan los videos que le tocaron en el sorteo, así que al volver ve exactamente los mismos.
+- Si recarga mientras ve un video, ese video empieza de nuevo.
+- Al volver aparece el aviso "Continuamos donde lo dejó". La columna `resumed` cuenta cuántas veces retomó.
+- Si ya envió sus respuestas y vuelve a abrir el enlace, ve "Ya completó este estudio". Así no se envía dos veces.
+- Si el envío había fallado, al volver aparece directamente la opción de reintentar.
+- El progreso se guarda solo en ese navegador y caduca a las 24 horas.
+- Para empezar de cero en la misma computadora, por ejemplo con varios participantes en un laboratorio, abra el enlace con `?nuevo=1` o use el botón del panel del investigador.
 
 ### Panel del investigador
 
@@ -183,6 +197,7 @@ Se abre agregando `#investigador` al enlace (`…/estudio-manati/#investigador`)
 - Confirmar que el ID de DataPipe está configurado.
 - Enviar un archivo de prueba a Drive.
 - Revisar cada video del banco: si carga, su duración y su resolución.
+- Borrar el progreso guardado en ese navegador, para que la siguiente persona empiece desde el inicio.
 
 ---
 
@@ -222,6 +237,7 @@ Parámetros que se pueden agregar al enlace:
 | `?id=P001` | Usa ese código de participante |
 | `?PROLIFIC_PID=…` | Toma el código de participante de Prolific |
 | `?skip=1` | Activa el botón "Saltar" para probar |
+| `?nuevo=1` | Borra el progreso guardado en ese navegador y empieza de cero |
 
 **Requisitos de los videos:** MP4 con códec **H.264**, 1280×720, sin audio y de unos 15 s. Chrome y Edge no reproducen MP4 con el códec MPEG-4 Part 2 (`mp4v`), que es el que escribe OpenCV por defecto. Esos videos se tienen que recodificar a H.264 antes de subirlos.
 
