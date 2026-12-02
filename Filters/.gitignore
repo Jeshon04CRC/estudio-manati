@@ -1,0 +1,6 @@
+# Local environment and heavy working files: do not publish these
+.venv/
+__pycache__/
+output/
+input/*
+!input/_put_your_videos_here.txt
